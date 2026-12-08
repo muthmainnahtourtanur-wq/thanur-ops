@@ -5,3 +5,12 @@ compatibility_date = "2026-08-01"
 [[kv_namespaces]]
 binding = "TANUR_KV"
 id = "67ece39bb207460b9892cf7911eb63f4"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "tanur-ops-db"
+database_id = "10a06de0-fb6b-460f-aa0f-d4065facdddc"
+migrations_dir = "migrations"
+
+[vars]
+D1_READY = "true"

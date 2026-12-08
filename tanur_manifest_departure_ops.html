@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Tanur Manifest & Departure Ops — PT Tanur Muthmainnah Tour</title>
+  <script src="/database-sync.js"></script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -53,7 +54,7 @@
           </button>
         </div>
 
-        <!-- Cloudflare Online Sync Badge -->
+        <!-- Database Terpusat Sync Badge -->
         <button type="button" onclick="selectMainTab('cloudflare')" id="cf-header-status-btn" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold border transition bg-emerald-900/80 border-emerald-700 text-emerald-100 hover:bg-emerald-800" title="Pengaturan Sinkronisasi Online Cloudflare (tanur-ops.pages.dev)">
           <span id="cf-status-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
           <span id="cf-status-label">Lokal</span>
@@ -608,7 +609,7 @@
       { id: 'siskopatuh', label: 'Siskopatuh', icon: 'upload-cloud' },
       { id: 'folders', label: 'Folder Manage', icon: 'folder-kanban' },
       { id: 'users', label: 'Manajemen User', icon: 'user-cog', adminOnly: true },
-      { id: 'cloudflare', label: 'Cloudflare Online', icon: 'cloud-upload', adminOnly: true },
+      { id: 'cloudflare', label: 'Database Terpusat', icon: 'cloud-upload', adminOnly: true },
       { id: 'modules', label: 'Arsitektur Modul', icon: 'blocks', adminOnly: true }
     ];
 
@@ -3251,13 +3252,13 @@
       const cf = appState.cloudflare || {};
       if (cf.enabled && cf.status === 'online') {
         dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
-        label.textContent = 'CF Online';
+        label.textContent = 'D1 Online';
       } else if (cf.enabled && cf.status === 'connecting') {
         dot.className = 'w-2 h-2 rounded-full bg-sky-400 animate-ping';
         label.textContent = 'Menghubungkan...';
       } else if (cf.enabled) {
         dot.className = 'w-2 h-2 rounded-full bg-amber-400';
-        label.textContent = 'CF Siap (Cek KV)';
+        label.textContent = 'Database belum terhubung';
       } else {
         dot.className = 'w-2 h-2 rounded-full bg-amber-400';
         label.textContent = 'Lokal';
@@ -3280,290 +3281,104 @@
       if (cf.mode === 'custom_worker' && cf.workerUrl) {
         return `${cf.workerUrl.replace(/\/$/, '')}/api/state?room=${room}`;
       }
-      const isHostedSameDomain = typeof window !== 'undefined' && window.location.origin.includes('tanur-ops.pages.dev');
+      const isHostedSameDomain = typeof window !== 'undefined' && /^https?:/.test(window.location.protocol);
       if (isHostedSameDomain) {
         return `/api/state?room=${room}`;
       }
       return `${(cf.workerUrl || PRODUCTION_DEPLOY_URL).replace(/\/$/, '')}/api/state?room=${room}`;
     }
 
+    let databaseSyncClient = null;
+    function getDatabaseSyncClient() {
+      const endpoint = getCloudflareEndpointUrl();
+      if (!databaseSyncClient || databaseSyncClient.endpoint() !== endpoint) {
+        databaseSyncClient = new TanurDatabaseSync({
+          endpoint: () => endpoint,
+          getState: () => appState,
+          applyState: state => {
+            const device = {};
+            for (const field of ['cloudflare','activeUserId','isAuthenticated','currentBatchId','activeTab','sidebarMode','navMenuHidden','session']) device[field] = appState[field];
+            appState = {...state, ...device};
+            if (!appState.batches.some(b => b.id === appState.currentBatchId)) appState.currentBatchId = appState.batches[0]?.id;
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            renderCurrentTab();
+          },
+          status: (status, error) => {
+            appState.cloudflare.status = status;
+            appState.cloudflare.lastError = error;
+            appState.cloudflare.lastSyncTime = new Date().toLocaleTimeString('id-ID');
+            updateCloudflareHeaderBadge();
+            if (appState.activeTab === 'cloudflare') renderCurrentTab();
+          }
+        });
+      }
+      return databaseSyncClient;
+    }
     function scheduleCloudflarePush() {
       const cf = appState.cloudflare || {};
-      if (!cf.enabled || !cf.autoSync) return;
+      if (!cf.enabled) return;
+      getDatabaseSyncClient().markDirty();
+      if (!cf.autoSync) return;
       clearTimeout(cfPushDebounceTimer);
-      cfPushDebounceTimer = setTimeout(() => { pushStateToCloudflare(true); }, 1500);
+      cfPushDebounceTimer = setTimeout(() => pushStateToCloudflare(true), 1500);
     }
-
     async function pushStateToCloudflare(silent = false) {
-      const cf = appState.cloudflare || {};
       try {
-        const headers = { 'Content-Type': 'application/json' };
-        if (cf.apiToken) headers['Authorization'] = `Bearer ${cf.apiToken}`;
-        const res = await fetch(getCloudflareEndpointUrl(), {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({ updatedAt: Date.now(), state: appState })
-        });
-        const contentType = res.headers.get('content-type') || '';
-        if (!res.ok) {
-          let errMsg = `HTTP ${res.status}`;
-          if (contentType.includes('application/json')) {
-            const errJson = await res.json();
-            if (errJson?.error) errMsg = errJson.error;
-          }
-          throw new Error(errMsg);
+        const client = getDatabaseSyncClient();
+        const saved = await client.push();
+        if (saved && !silent) showToast('Data tersimpan di database terintegrasi D1.');
+        if (saved && client.dirty) {
+          clearTimeout(cfPushDebounceTimer);
+          cfPushDebounceTimer = setTimeout(() => pushStateToCloudflare(true), 1500);
         }
-        if (!contentType.includes('application/json')) {
-          throw new Error('Endpoint /api/state belum aktif (pastikan folder functions/api/state.js ikut ter-upload & binding TANUR_KV terpasang).');
-        }
-        appState.cloudflare.status = 'online';
-        appState.cloudflare.lastError = '';
-        appState.cloudflare.lastSyncTime = new Date().toLocaleTimeString('id-ID');
-        updateCloudflareHeaderBadge();
-        if (appState.activeTab === 'cloudflare') renderCurrentTab();
-        if (!silent) showToast('☁ Terhubung Online! Data tersimpan di Cloudflare Database.');
-      } catch (err) {
-        appState.cloudflare.status = 'offline';
-        appState.cloudflare.lastError = err.message;
-        updateCloudflareHeaderBadge();
-        if (appState.activeTab === 'cloudflare') renderCurrentTab();
-        if (!silent) showToast('Belum terhubung ke Database Cloud: ' + err.message, 'warn');
+      } catch (error) {
+        if (!silent) showToast(error.message, 'warn');
       }
     }
-
+    function downloadDatabaseDraft() {
+      const blob = new Blob([JSON.stringify({state:appState}, null, 2)], {type:'application/json'});
+      const link = document.createElement('a'); link.href = URL.createObjectURL(blob);
+      link.download = 'tanur-draf-' + new Date().toISOString().replace(/[:.]/g,'-') + '.json';
+      link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    }
     async function pullStateFromCloudflare(silent = false) {
-      const cf = appState.cloudflare || {};
-      try {
-        const headers = {};
-        if (cf.apiToken) headers['Authorization'] = `Bearer ${cf.apiToken}`;
-        const res = await fetch(getCloudflareEndpointUrl(), { headers });
-        const contentType = res.headers.get('content-type') || '';
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        if (!contentType.includes('application/json')) {
-          throw new Error('Endpoint /api/state belum aktif.');
-        }
-        const data = await res.json();
-        appState.cloudflare.status = 'online';
-        appState.cloudflare.lastError = '';
-        appState.cloudflare.lastSyncTime = new Date().toLocaleTimeString('id-ID');
-        if (data && data.state && Array.isArray(data.state.batches)) {
-          const keepCf = appState.cloudflare;
-          const keepUser = appState.activeUserId;
-          const keepAuth = appState.isAuthenticated;
-          appState = data.state;
-          appState.cloudflare = keepCf;
-          appState.activeUserId = keepUser;
-          appState.isAuthenticated = keepAuth;
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
-          renderCurrentTab();
-          if (!silent) showToast('☁ Data terbaru berhasil ditarik dari Cloudflare.');
-        } else {
-          updateCloudflareHeaderBadge();
-          if (silent) pushStateToCloudflare(true);
-        }
-      } catch (err) {
-        appState.cloudflare.status = 'offline';
-        appState.cloudflare.lastError = err.message;
-        updateCloudflareHeaderBadge();
-        if (!silent) showToast('Belum terhubung ke database cloud: ' + err.message, 'warn');
+      const client = getDatabaseSyncClient();
+      if (silent && (client.dirty || client.blocked)) {
+        if (!client.blocked) await pushStateToCloudflare(true);
+        return;
       }
+      if (!silent && (client.dirty || client.blocked)) {
+        if (!confirm('Perubahan lokal belum tersimpan. Unduh Draf Lokal terlebih dahulu. Muat data server dan ganti draf lokal?')) return;
+      }
+      // Avoid refreshing an open editor or a focused form during background polling.
+      if (silent && (document.querySelector('[id$="-modal"]:not(.hidden), #confirm-modal-host > *') || ['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName))) return;
+      try {
+        const loaded = await client.pull({discard:!silent});
+        if (loaded && !silent) showToast('Data terbaru dimuat dari D1.');
+      } catch(error) {if (!silent) showToast(error.message, 'warn');}
     }
 
     function renderCloudflareOnlineModule() {
       const cf = appState.cloudflare || {};
-      const stateJsCode = `const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization'
-};
-
-export async function onRequestOptions() {
-  return new Response(null, { status: 204, headers: CORS_HEADERS });
-}
-
-export async function onRequestGet({ request, env }) {
-  const url = new URL(request.url);
-  const room = url.searchParams.get('room') || 'tanur-pusat-2026';
-  if (!env.TANUR_KV) {
-    return new Response(JSON.stringify({ error: 'Binding TANUR_KV belum dipasang' }), { status: 500, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } });
-  }
-  const data = await env.TANUR_KV.get('state:' + room);
-  return new Response(data || JSON.stringify({ state: null }), {
-    headers: { ...CORS_HEADERS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
-  });
-}
-
-export async function onRequestPost({ request, env }) {
-  const url = new URL(request.url);
-  const room = url.searchParams.get('room') || 'tanur-pusat-2026';
-  if (!env.TANUR_KV) {
-    return new Response(JSON.stringify({ error: 'Binding TANUR_KV belum dipasang' }), { status: 500, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } });
-  }
-  const body = await request.text();
-  await env.TANUR_KV.put('state:' + room, body);
-  return new Response(JSON.stringify({ ok: true, savedAt: Date.now() }), {
-    headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' }
-  });
-}`;
-      const wranglerCode = `name = "tanur-ops"
-pages_build_output_dir = "."
-compatibility_date = "2026-08-01"
-
-[[kv_namespaces]]
-binding = "TANUR_KV"
-id = "ISI_DENGAN_KV_NAMESPACE_ID_ANDA"`;
-
-      return `
-        <div class="space-y-4 text-xs">
-          <!-- Hero Deploy Banner -->
-          <div class="bg-emerald-950 text-white rounded-2xl border border-emerald-800 p-4 sm:p-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">Target Deployment Resmi • https://tanur-ops.pages.dev/</div>
-              <h2 class="text-base sm:text-lg font-black text-white mt-0.5">Deploy Aplikasi ke https://tanur-ops.pages.dev/ + Database KV</h2>
-              <p class="text-[11px] text-emerald-200 mt-1">Unduh paket file siap deploy di bawah ini untuk ditayangkan ke project Cloudflare Pages <strong>tanur-ops</strong>.</p>
-            </div>
-            <div class="flex flex-wrap gap-2">
-              <a href="https://tanur-ops.pages.dev/" target="_blank" rel="noopener" class="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-black shadow-xs">↗ Buka tanur-ops.pages.dev</a>
-              <button type="button" onclick="activateCloudflareOnlineNow()" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-emerald-950 font-black shadow-xs">⚡ Aktifkan &amp; Tes Mode Online</button>
-              <button type="button" onclick="downloadSingleHtmlForCloudflarePages()" class="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 font-black shadow-xs">⬇ 1. Download index.html</button>
-              <button type="button" onclick="downloadCloudflarePagesFunctionFile()" class="px-3.5 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-700 text-white font-extrabold border border-emerald-600">⬇ 2. functions/api/state.js</button>
-              <button type="button" onclick="downloadWranglerTomlFile()" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-extrabold border border-slate-600">⬇ 3. wrangler.toml</button>
-            </div>
+      const client = getDatabaseSyncClient();
+      const message = String(cf.lastError || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+      return `<div class="space-y-4 text-xs">
+        <div class="bg-white rounded-2xl border border-slate-200 p-5">
+          <h2 class="text-base font-black text-emerald-950">Database Terpusat</h2>
+          <p class="mt-1 text-slate-600">Manifest, bus, kamar, absensi, dokumen, dan bagasi tersimpan bersama dan terhubung melalui jamaah serta kloter.</p>
+          <p class="mt-3 font-bold">${cf.status === 'online' ? 'Terhubung' : cf.status === 'conflict' ? 'Perlu peninjauan perubahan' : 'Menunggu koneksi'} · Versi ${client.revision ?? 'belum dimuat'}</p>
+          ${message ? `<p class="mt-2 text-amber-800" role="status">${message}</p>` : ''}
+          <p class="mt-2 text-slate-600">${client.dirty ? 'Ada perubahan lokal yang belum tersimpan.' : 'Tidak ada perubahan lokal yang menunggu disimpan.'}</p>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <button type="button" onclick="pushStateToCloudflare(false)" class="px-3 py-2 rounded-xl bg-emerald-800 text-white font-bold">Simpan ke Database</button>
+            <button type="button" onclick="pullStateFromCloudflare(false)" class="px-3 py-2 rounded-xl bg-sky-700 text-white font-bold">Muat Data Terbaru</button>
+            <button type="button" onclick="downloadDatabaseDraft()" class="px-3 py-2 rounded-xl bg-amber-200 font-bold">Unduh Draf Lokal</button>
           </div>
-
-          ${cf.lastError ? `
-            <div class="bg-amber-50 border border-amber-300 rounded-2xl p-3.5 text-amber-950 space-y-1">
-              <div class="font-black">ℹ Info Koneksi Database Cloud (${window.location.hostname || 'Preview Lokal'}):</div>
-              <div class="text-[11px]">${cf.lastError}</div>
-              <div class="text-[11px] text-slate-700">Setelah file di-upload ke <strong>https://tanur-ops.pages.dev/</strong> beserta folder <code class="bg-white px-1 rounded">functions/api/state.js</code> dan binding <code class="bg-white px-1 rounded">TANUR_KV</code>, status otomatis berubah menjadi <strong>CF Online</strong>.</div>
-            </div>
-          ` : ''}
-
-          <!-- 2 Deployment Paths -->
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5 shadow-2xs">
-              <div class="flex items-center justify-between">
-                <span class="px-2.5 py-0.5 rounded-lg bg-amber-100 text-amber-950 font-black text-[10.5px]">CARA 1 • PALING CEPAT (DRAG &amp; DROP)</span>
-                <span class="text-[10.5px] font-bold text-emerald-700">± 1 Menit</span>
-              </div>
-              <h3 class="font-black text-sm text-emerald-950">Upload Langsung ke Project <code>tanur-ops</code></h3>
-              <ol class="list-decimal list-inside space-y-1.5 text-[11.5px] text-slate-700 leading-relaxed">
-                <li>Klik tombol <strong>⬇ 1. Download index.html</strong> di atas, lalu masukkan ke dalam folder baru bernama <code class="px-1.5 py-0.5 bg-slate-100 rounded font-mono">tanur-ops</code>.</li>
-                <li>Buka <strong>dash.cloudflare.com</strong> → pilih menu <strong>Workers &amp; Pages</strong> → klik <strong>Create</strong> → tab <strong>Pages</strong> → pilih <strong>Upload assets</strong>.</li>
-                <li>Isi nama project persis <code class="px-1.5 py-0.5 bg-slate-100 rounded font-mono font-bold">tanur-ops</code>, seret folder <code class="px-1.5 py-0.5 bg-slate-100 rounded font-mono">tanur-ops</code>, lalu klik <strong>Deploy site</strong>.</li>
-                <li>Aplikasi langsung online di <code class="px-1.5 py-0.5 bg-emerald-50 text-emerald-900 rounded font-mono font-bold">https://tanur-ops.pages.dev/</code>!</li>
-              </ol>
-            </div>
-
-            <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5 shadow-2xs">
-              <div class="flex items-center justify-between">
-                <span class="px-2.5 py-0.5 rounded-lg bg-emerald-100 text-emerald-950 font-black text-[10.5px]">CARA 2 • FULL-STACK MULTI-DEVICE SYNC</span>
-                <span class="text-[10.5px] font-bold text-sky-700">Admin + TL + Handling + Scanner</span>
-              </div>
-              <h3 class="font-black text-sm text-emerald-950">Aktifkan Database Cloud KV untuk Sinkronisasi Real-Time</h3>
-              <ol class="list-decimal list-inside space-y-1.5 text-[11.5px] text-slate-700 leading-relaxed">
-                <li>Di Cloudflare Dashboard → <strong>Storage &amp; Databases → KV</strong> → klik <strong>Create a namespace</strong> dengan nama <code class="px-1.5 py-0.5 bg-slate-100 rounded font-mono">TANUR_KV</code>.</li>
-                <li>Buka project Pages <strong>tanur-ops</strong> → <strong>Settings → Functions → KV namespace bindings</strong> → tambahkan variable name <code class="px-1.5 py-0.5 bg-slate-100 rounded font-mono font-bold">TANUR_KV</code> dan pilih namespace tadi.</li>
-                <li>Sertakan file <code class="px-1.5 py-0.5 bg-slate-100 rounded font-mono">functions/api/state.js</code> di dalam folder project sebelum deploy agar semua HP &amp; laptop tersinkron otomatis.</li>
-              </ol>
-            </div>
-          </div>
-
-          <!-- Live Sync Configuration -->
-          <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 shadow-2xs">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
-              <label class="flex items-center gap-2 font-black text-emerald-950 cursor-pointer text-sm">
-                <input type="checkbox" ${cf.enabled ? 'checked' : ''} onchange="appState.cloudflare.enabled=this.checked; saveState(); updateCloudflareHeaderBadge(); renderCurrentTab();" class="w-4 h-4 accent-emerald-800" />
-                <span>Aktifkan Sinkronisasi Online Cloudflare</span>
-              </label>
-              <span class="text-[11px] text-slate-500">Status saat ini: <strong class="${cf.status === 'online' ? 'text-emerald-700' : 'text-amber-700'}">${cf.status === 'online' ? 'TERHUBUNG ONLINE' : 'SIAP / MODE LOKAL'}</strong></span>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <div>
-                <label class="font-bold text-slate-700">Mode Endpoint</label>
-                <select onchange="appState.cloudflare.mode=this.value; saveState(); renderCurrentTab();" class="w-full border border-slate-300 rounded-xl px-2.5 py-1.5 mt-0.5 font-bold bg-slate-50">
-                  <option value="pages_same_origin" ${cf.mode === 'pages_same_origin' ? 'selected' : ''}>Cloudflare Pages (https://tanur-ops.pages.dev/api/state)</option>
-                  <option value="custom_worker" ${cf.mode === 'custom_worker' ? 'selected' : ''}>Custom Cloudflare Worker URL</option>
-                </select>
-              </div>
-              <div>
-                <label class="font-bold text-slate-700">Room / Kode Travel</label>
-                <input value="${cf.roomId || 'tanur-pusat-2026'}" onchange="appState.cloudflare.roomId=this.value; saveState();" class="w-full border border-slate-300 rounded-xl px-2.5 py-1.5 mt-0.5 font-mono" />
-              </div>
-              <div>
-                <label class="font-bold text-slate-700">URL Deployment Utama</label>
-                <input value="${cf.workerUrl || PRODUCTION_DEPLOY_URL}" onchange="appState.cloudflare.workerUrl=this.value; saveState();" placeholder="https://tanur-ops.pages.dev" class="w-full border border-slate-300 rounded-xl px-2.5 py-1.5 mt-0.5 font-mono" />
-              </div>
-            </div>
-
-            <div class="flex flex-wrap items-center gap-2 pt-1">
-              <button type="button" onclick="pushStateToCloudflare(false)" class="px-3.5 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-extrabold">⬆ Push &amp; Uji Koneksi Cloud</button>
-              <button type="button" onclick="pullStateFromCloudflare(false)" class="px-3.5 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-extrabold">⬇ Pull Data Terbaru</button>
-              <span class="text-[11px] text-slate-500">Sinkronisasi terakhir: <strong>${cf.lastSyncTime || 'Belum sinkron'}</strong></span>
-            </div>
-          </div>
-
-          <!-- Copyable Backend Code Snippets -->
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div class="bg-slate-900 text-slate-100 rounded-2xl p-3.5 space-y-2">
-              <div class="flex items-center justify-between">
-                <span class="font-mono text-[11px] font-bold text-amber-300">functions/api/state.js</span>
-                <button type="button" onclick="copyTextSnippet('cf-code-statejs')" class="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-[10.5px]">📋 Copy Kode</button>
-              </div>
-              <textarea id="cf-code-statejs" readonly rows="8" class="w-full bg-slate-950 text-emerald-300 font-mono text-[10.5px] p-2.5 rounded-xl border border-slate-800 focus:outline-none">${stateJsCode}</textarea>
-            </div>
-
-            <div class="bg-slate-900 text-slate-100 rounded-2xl p-3.5 space-y-2">
-              <div class="flex items-center justify-between">
-                <span class="font-mono text-[11px] font-bold text-amber-300">wrangler.toml &amp; Perintah CLI</span>
-                <button type="button" onclick="copyTextSnippet('cf-code-wrangler')" class="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-[10.5px]">📋 Copy Kode</button>
-              </div>
-              <textarea id="cf-code-wrangler" readonly rows="8" class="w-full bg-slate-950 text-sky-300 font-mono text-[10.5px] p-2.5 rounded-xl border border-slate-800 focus:outline-none">${wranglerCode}\n\n# Perintah deploy langsung ke https://tanur-ops.pages.dev/ :\nnpx wrangler pages deploy . --project-name=tanur-ops</textarea>
-            </div>
-          </div>
-        </div>`;
+          <p class="mt-3 text-slate-500">Jika ada konflik, unduh draf lokal sebelum memuat data terbaru. Pembaruan dari perangkat lama tidak akan menimpa versi server.</p>
+        </div>
+      </div>`;
     }
 
-    function copyTextSnippet(textareaId) {
-      const el = document.getElementById(textareaId);
-      if (!el) return;
-      el.select();
-      document.execCommand('copy');
-      showToast('Kode konfigurasi Cloudflare berhasil disalin ke clipboard.');
-    }
-
-    function downloadSingleHtmlForCloudflarePages() {
-      const clone = document.documentElement.cloneNode(true);
-      const clearIds = ['main-workspace', 'mobile-workspace', 'desktop-sidebar-nav', 'mobile-top-nav', 'process-timeline', 'toast-host', 'confirm-modal-host', 'login-gate-host', 'barcode-preview-grid', 'baggage-modal-body', 'doc-review-body'];
-      clearIds.forEach(id => {
-        const node = clone.querySelector('#' + id);
-        if (node) node.innerHTML = '';
-      });
-      ['baggage-modal', 'doc-review-modal', 'barcode-modal'].forEach(id => {
-        const modal = clone.querySelector('#' + id);
-        if (modal) modal.classList.add('hidden');
-      });
-      const cleanHtml = '<!DOCTYPE html>\n' + clone.outerHTML;
-      triggerBlobFileDownload(new Blob([cleanHtml], { type: 'text/html;charset=utf-8' }), 'index.html');
-      showToast('File bersih index.html siap di-upload ke https://tanur-ops.pages.dev/!');
-    }
-
-    function downloadCloudflarePagesFunctionFile() {
-      const code = `const CORS_HEADERS = {\n  'Access-Control-Allow-Origin': '*',\n  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',\n  'Access-Control-Allow-Headers': 'Content-Type, Authorization'\n};\nexport async function onRequestOptions() {\n  return new Response(null, { status: 204, headers: CORS_HEADERS });\n}\nexport async function onRequestGet({ request, env }) {\n  const url = new URL(request.url);\n  const room = url.searchParams.get('room') || 'tanur-pusat-2026';\n  if (!env.TANUR_KV) return new Response(JSON.stringify({ error: 'Binding TANUR_KV belum dipasang' }), { status: 500, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } });\n  const data = await env.TANUR_KV.get('state:' + room);\n  return new Response(data || JSON.stringify({ state: null }), { headers: { ...CORS_HEADERS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });\n}\nexport async function onRequestPost({ request, env }) {\n  const url = new URL(request.url);\n  const room = url.searchParams.get('room') || 'tanur-pusat-2026';\n  if (!env.TANUR_KV) return new Response(JSON.stringify({ error: 'Binding TANUR_KV belum dipasang' }), { status: 500, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } });\n  const body = await request.text();\n  await env.TANUR_KV.put('state:' + room, body);\n  return new Response(JSON.stringify({ ok: true, savedAt: Date.now() }), { headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } });\n}\n`;
-      triggerBlobFileDownload(new Blob([code], { type: 'application/javascript' }), 'state.js');
-      showToast('File functions/api/state.js berhasil diunduh.');
-    }
-
-    function downloadWranglerTomlFile() {
-      const toml = `name = "tanur-ops"\npages_build_output_dir = "."\ncompatibility_date = "2026-08-01"\n\n[[kv_namespaces]]\nbinding = "TANUR_KV"\nid = "REPLACE_WITH_YOUR_KV_ID"\n`;
-      triggerBlobFileDownload(new Blob([toml], { type: 'text/plain' }), 'wrangler.toml');
-      showToast('File wrangler.toml (project: tanur-ops) berhasil diunduh.');
-    }
-
-    // =========================================================================
-    // 16. MODUL 12: ARSITEKTUR MODUL TERISOLASI
-    // =========================================================================
     function renderModuleManager() {
       const mods = TanurModules.all();
       return `
@@ -3981,7 +3796,7 @@ id = "ISI_DENGAN_KV_NAMESPACE_ID_ANDA"`;
       TanurModules.register({ id: 'siskopatuh', label: 'Siskopatuh', render: renderSiskopatuhModule });
       TanurModules.register({ id: 'folders', label: 'Folder Manage', render: renderFolderManageModule });
       TanurModules.register({ id: 'users', label: 'Manajemen User', render: renderManajemenUserModule });
-      TanurModules.register({ id: 'cloudflare', label: 'Cloudflare Online', render: renderCloudflareOnlineModule });
+      TanurModules.register({ id: 'cloudflare', label: 'Database Terpusat', render: renderCloudflareOnlineModule });
       TanurModules.register({ id: 'modules', label: 'Arsitektur Modul', render: renderModuleManager });
     }
 

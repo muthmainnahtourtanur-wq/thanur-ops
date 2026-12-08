@@ -50,7 +50,7 @@
           <div class="flex items-center gap-2">
             <h1 class="text-sm sm:text-base font-black tracking-tight text-white">TANUR MANIFEST &amp; DEPARTURE OPS</h1>
             <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-800 text-amber-300 border border-emerald-700">PT TANUR MUTHMAINNAH TOUR</span>
-            <span class="hidden xl:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-900 text-sky-200 border border-sky-700" title="Enkripsi AES-GCM 256-Bit Aktif">🔒 AES-256 E2EE</span>
+            <span class="hidden xl:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-900 text-sky-200 border border-sky-700" title="Arsitektur D1 + KV + AES-256 E2EE">🔒 D1/KV • v2.4 Modular</span>
           </div>
           <p class="text-[10.5px] text-emerald-300">Sistem Operasional Umrah &amp; Haji • <span class="text-amber-300 font-semibold">tanur-ops.pages.dev</span></p>
         </div>
@@ -75,7 +75,7 @@
         </div>
 
         <!-- Cloudflare Online Sync Badge -->
-        <button type="button" onclick="selectMainTab('cloudflare')" id="cf-header-status-btn" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold border transition bg-emerald-900/80 border-emerald-700 text-emerald-100 hover:bg-emerald-800" title="Pengaturan Sinkronisasi Online Cloudflare (tanur-ops.pages.dev)">
+        <button type="button" onclick="selectMainTab('cloudflare')" id="cf-header-status-btn" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold border transition bg-emerald-900/80 border-emerald-700 text-emerald-100 hover:bg-emerald-800" title="Pengaturan Sinkronisasi Online Cloudflare D1/KV (tanur-ops.pages.dev)">
           <span id="cf-status-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
           <span id="cf-status-label">Lokal</span>
         </button>
@@ -203,19 +203,39 @@
 
   <script>
     // =========================================================================
-    // 1. ISOLATED MODULE REGISTRY & EVENT BUS
+    // 1. EXTENSIBLE PLUGIN & MODULE ARCHITECTURE (COMPATIBLE WITH TANUR OPS D1/KV)
     // =========================================================================
+    const APP_BUILD_INFO = {
+      name: 'Tanur Manifest & Departure Ops',
+      version: '2.4.0-modular-d1-kv',
+      architecture: 'Isolated Plugin Registry + EventBus + D1/KV Dual-Sync',
+      compatibleFiles: [
+        'index.html',
+        'database-sync.js',
+        'lib/database.js',
+        'functions/api/state.js',
+        'migrations/0001_integrated_database.sql',
+        'wrangler.toml'
+      ]
+    };
+
     const TanurEventBus = (() => {
       const listeners = {};
       return {
         on(event, fn) {
           if (!listeners[event]) listeners[event] = [];
           listeners[event].push(fn);
+          return () => {
+            listeners[event] = (listeners[event] || []).filter(item => item !== fn);
+          };
         },
         emit(event, payload) {
           (listeners[event] || []).forEach(fn => {
-            try { fn(payload); } catch (e) { console.error(e); }
+            try { fn(payload); } catch (e) { console.error(`[EventBus:${event}]`, e); }
           });
+        },
+        events() {
+          return Object.keys(listeners);
         }
       };
     })();
@@ -223,18 +243,116 @@
     const TanurModules = (() => {
       const registry = {};
       return {
-        register({ id, label, render }) {
-          registry[id] = { id, label, render, enabled: true };
+        register({
+          id,
+          label,
+          icon = 'box',
+          category = 'core',
+          version = '1.0.0',
+          description = '',
+          core = false,
+          adminOnly = false,
+          inTimeline = false,
+          render,
+          onInit,
+          onBeforeUpgrade
+        }) {
+          const existing = registry[id] || {};
+          registry[id] = {
+            id,
+            label,
+            icon,
+            category,
+            version,
+            description,
+            core,
+            adminOnly,
+            inTimeline,
+            enabled: typeof existing.enabled === 'boolean' ? existing.enabled : true,
+            order: typeof existing.order === 'number' ? existing.order : Object.keys(registry).length + 1,
+            config: existing.config || {},
+            render,
+            onInit,
+            onBeforeUpgrade
+          };
+          if (typeof onInit === 'function') {
+            try { onInit(registry[id]); } catch (e) { console.error(`[ModuleInit:${id}]`, e); }
+          }
+          TanurEventBus.emit('module:registered', registry[id]);
+          return registry[id];
+        },
+        get(id) {
+          return registry[id] || null;
         },
         all() {
-          return Object.values(registry);
+          return Object.values(registry).sort((a, b) => (a.order || 99) - (b.order || 99));
+        },
+        setEnabled(id, enabled) {
+          const mod = registry[id];
+          if (!mod) return false;
+          if (mod.core && !enabled) return false;
+          mod.enabled = Boolean(enabled);
+          syncModuleRegistryState();
+          TanurEventBus.emit('module:toggled', mod);
+          return true;
         },
         toggle(id) {
-          if (registry[id]) registry[id].enabled = !registry[id].enabled;
+          const mod = registry[id];
+          if (!mod) return false;
+          return this.setEnabled(id, !mod.enabled);
+        },
+        moveOrder(id, dir) {
+          const list = this.all();
+          const idx = list.findIndex(m => m.id === id);
+          const target = idx + dir;
+          if (idx < 0 || target < 0 || target >= list.length) return;
+          const tmp = list[idx].order;
+          list[idx].order = list[target].order;
+          list[target].order = tmp;
+          syncModuleRegistryState();
+        },
+        updateConfig(id, patch) {
+          const mod = registry[id];
+          if (!mod) return;
+          mod.config = { ...(mod.config || {}), ...(patch || {}) };
+          syncModuleRegistryState();
+          TanurEventBus.emit('module:configured', mod);
+        },
+        exportManifest() {
+          return {
+            build: APP_BUILD_INFO,
+            exportedAt: new Date().toISOString(),
+            modules: this.all().map(m => ({
+              id: m.id,
+              label: m.label,
+              icon: m.icon,
+              category: m.category,
+              version: m.version,
+              description: m.description,
+              core: m.core,
+              adminOnly: m.adminOnly,
+              inTimeline: m.inTimeline,
+              enabled: m.enabled,
+              order: m.order,
+              config: m.config || {}
+            }))
+          };
+        },
+        applyManifest(manifestObj) {
+          const items = Array.isArray(manifestObj?.modules) ? manifestObj.modules : [];
+          items.forEach(item => {
+            const mod = registry[item.id];
+            if (mod) {
+              if (!mod.core && typeof item.enabled === 'boolean') mod.enabled = item.enabled;
+              if (typeof item.order === 'number') mod.order = item.order;
+              if (item.config && typeof item.config === 'object') mod.config = { ...mod.config, ...item.config };
+            }
+          });
+          syncModuleRegistryState();
         },
         renderSafe(id) {
           const mod = registry[id];
-          if (!mod) return `<div class="p-6 bg-white rounded-2xl border border-slate-200 text-xs text-slate-500">Modul tidak ditemukan.</div>`;
+          if (!mod) return `<div class="p-6 bg-white rounded-2xl border border-slate-200 text-xs text-slate-500">Modul "${id}" tidak ditemukan.</div>`;
           if (!mod.enabled) {
             return `
               <div class="p-6 bg-white rounded-2xl border border-amber-200 text-center space-y-2">
@@ -244,17 +362,105 @@
               </div>`;
           }
           try {
-            return mod.render();
+            return mod.render(mod.config || {});
           } catch (err) {
             return `
               <div class="p-5 bg-rose-50 border border-rose-200 rounded-2xl text-xs text-rose-900 space-y-1">
-                <div class="font-black">Error Terisolasi pada Modul: ${mod.label}</div>
+                <div class="font-black">Error Terisolasi pada Modul: ${mod.label} (v${mod.version})</div>
                 <div>${err.message}</div>
               </div>`;
           }
         }
       };
     })();
+
+    // Public Upgrade SDK for future custom modules / plugins
+    window.TanurOpsSDK = {
+      version: APP_BUILD_INFO.version,
+      modules: TanurModules,
+      events: TanurEventBus,
+      getState: () => appState,
+      getBatch: () => getCurrentBatch(),
+      getJamaah: (includeSeatOpen = false) => getBatchJamaah(includeSeatOpen),
+      save: () => saveState(),
+      toast: (msg, type = 'success') => showToast(msg, type),
+      refresh: () => renderCurrentTab(),
+      registerCustomPlugin({ id, label, icon = 'puzzle', description = 'Modul Tambahan Kustom', htmlTemplate = '' }) {
+        const cleanId = String(id || `custom_${Date.now()}`).trim().toLowerCase().replace(/[^a-z0-9_-]/g, '_');
+        if (!Array.isArray(appState.customPlugins)) appState.customPlugins = [];
+        const existingIdx = appState.customPlugins.findIndex(p => p.id === cleanId);
+        const pluginDef = { id: cleanId, label: label || cleanId, icon, description, htmlTemplate, version: '1.0.0-custom' };
+        if (existingIdx >= 0) appState.customPlugins[existingIdx] = pluginDef;
+        else appState.customPlugins.push(pluginDef);
+        registerCustomPluginToRuntime(pluginDef);
+        saveState();
+        renderCurrentTab();
+        return cleanId;
+      }
+    };
+
+    function registerCustomPluginToRuntime(pluginDef) {
+      TanurModules.register({
+        id: pluginDef.id,
+        label: pluginDef.label,
+        icon: pluginDef.icon || 'puzzle',
+        category: 'custom_plugin',
+        version: pluginDef.version || '1.0.0-custom',
+        description: pluginDef.description || 'Plugin Ekstensi Kustom',
+        core: false,
+        adminOnly: false,
+        inTimeline: false,
+        render: () => {
+          const b = getCurrentBatch();
+          const jamaahCount = getBatchJamaah(false).length;
+          const renderedBody = (pluginDef.htmlTemplate || '')
+            .replace(/\{\{BATCH_TITLE\}\}/g, b.title || '')
+            .replace(/\{\{BATCH_CODE\}\}/g, b.code || '')
+            .replace(/\{\{TOTAL_PAX\}\}/g, String(jamaahCount))
+            .replace(/\{\{AIRLINE\}\}/g, b.airline || '');
+          return `
+            <div class="space-y-3 text-xs">
+              <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div class="text-[10px] font-extrabold uppercase text-sky-700">Plugin Ekstensi Kustom • v${pluginDef.version || '1.0.0'}</div>
+                  <h2 class="text-base font-black text-emerald-950">${pluginDef.label}</h2>
+                  <p class="text-[11px] text-slate-600">${pluginDef.description || ''}</p>
+                </div>
+                <button type="button" onclick="selectMainTab('modules')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 font-extrabold text-slate-700">⚙ Kelola di Arsitektur Modul</button>
+              </div>
+              <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
+                ${renderedBody || '<div class="text-slate-500">Konten plugin siap dikustomisasi melalui menu Arsitektur Modul.</div>'}
+              </div>
+            </div>`;
+        }
+      });
+    }
+
+    function syncModuleRegistryState() {
+      if (!appState) return;
+      appState.moduleRegistry = {};
+      TanurModules.all().forEach(m => {
+        appState.moduleRegistry[m.id] = {
+          enabled: m.enabled,
+          order: m.order,
+          config: m.config || {}
+        };
+      });
+      saveState();
+    }
+
+    function applySavedModuleRegistryState() {
+      const saved = appState.moduleRegistry || {};
+      Object.entries(saved).forEach(([id, meta]) => {
+        const mod = TanurModules.get(id);
+        if (mod && meta) {
+          if (!mod.core && typeof meta.enabled === 'boolean') mod.enabled = meta.enabled;
+          if (typeof meta.order === 'number') mod.order = meta.order;
+          if (meta.config && typeof meta.config === 'object') mod.config = { ...mod.config, ...meta.config };
+        }
+      });
+      (appState.customPlugins || []).forEach(p => registerCustomPluginToRuntime(p));
+    }
 
     // =========================================================================
     // 2. ENTERPRISE SECURITY: SHA-256 HASHING, AES-GCM 256-BIT E2EE & MASKING
@@ -519,6 +725,8 @@
         navMenuHidden: false,
         isAuthenticated: false,
         activeUserId: 'usr-admin',
+        moduleRegistry: {},
+        customPlugins: [],
         securitySettings: {
           sessionTimeoutMinutes: 60,
           maxLoginAttempts: 5,
@@ -590,6 +798,7 @@
         cloudflare: {
           enabled: isHostedWeb,
           mode: 'pages_same_origin',
+          backendType: 'd1_kv_hybrid',
           workerUrl: PRODUCTION_DEPLOY_URL,
           apiToken: '',
           roomId: 'tanur-pusat-2026',
@@ -604,6 +813,8 @@
     function normalizeLoadedState(parsed) {
       if (!parsed || !Array.isArray(parsed.batches) || parsed.batches.length === 0) return null;
       if (typeof parsed.revision !== 'number') parsed.revision = 1;
+      if (!parsed.moduleRegistry || typeof parsed.moduleRegistry !== 'object') parsed.moduleRegistry = {};
+      if (!Array.isArray(parsed.customPlugins)) parsed.customPlugins = [];
       if (!parsed.securitySettings) {
         parsed.securitySettings = { sessionTimeoutMinutes: 60, maxLoginAttempts: 5, lockoutMinutes: 2, requireStrongPassword: true, e2eeEnabled: true, e2eeSecret: DEFAULT_E2EE_SECRET, privacyMaskFieldStaff: true };
       }
@@ -956,23 +1167,8 @@
     }
 
     // =========================================================================
-    // 4. HIGH-SECURITY LOGIN GATE, BRUTE-FORCE LOCKOUT & SESSION MANAGEMENT
+    // 4. HIGH-SECURITY LOGIN GATE, DYNAMIC MODULE NAV & SESSION MANAGEMENT
     // =========================================================================
-    const NAV_ITEMS = [
-      { id: 'manifest', label: 'Manifest', icon: 'file-spreadsheet' },
-      { id: 'grup', label: 'Grup', icon: 'bus' },
-      { id: 'roomlist', label: 'Roomlist', icon: 'bed-double' },
-      { id: 'absensi', label: 'Absensi', icon: 'clipboard-check' },
-      { id: 'barang', label: 'Pendaftaran Barang', icon: 'luggage' },
-      { id: 'scanner', label: 'Scan Barcode', icon: 'scan-barcode' },
-      { id: 'dokumen', label: 'Scan & Review', icon: 'file-check-2' },
-      { id: 'siskopatuh', label: 'Siskopatuh', icon: 'upload-cloud' },
-      { id: 'folders', label: 'Folder Manage', icon: 'folder-kanban' },
-      { id: 'users', label: 'Manajemen User', icon: 'user-cog', adminOnly: true },
-      { id: 'cloudflare', label: 'Cloudflare Online', icon: 'cloud-upload', adminOnly: true },
-      { id: 'modules', label: 'Arsitektur Modul', icon: 'blocks', adminOnly: true }
-    ];
-
     let loginSecurityState = {
       failedAttempts: 0,
       lockedUntil: 0,
@@ -981,7 +1177,11 @@
 
     function getAllowedNavItemsForCurrentUser() {
       const admin = isSuperAdmin();
-      return NAV_ITEMS.filter(item => !item.adminOnly || admin);
+      return TanurModules.all().filter(item => {
+        if (item.adminOnly && !admin) return false;
+        if (item.id !== 'modules' && item.enabled === false) return false;
+        return true;
+      });
     }
 
     function validateActiveSession() {
@@ -1121,10 +1321,11 @@
         nav.innerHTML = items.map(item => {
           const active = appState.activeTab === item.id;
           return `
-            <button type="button" onclick="selectMainTab('${item.id}')" title="${item.label}"
+            <button type="button" onclick="selectMainTab('${item.id}')" title="${item.label} (v${item.version})"
               class="flex items-center ${isIcon ? 'justify-center px-2' : 'px-3'} py-2.5 rounded-xl text-xs font-extrabold transition gap-2.5 ${active ? 'bg-emerald-900 text-amber-300 shadow-2xs' : 'text-slate-700 hover:bg-slate-100'}">
               <i data-lucide="${item.icon}" class="w-4 h-4 shrink-0 ${active ? 'text-amber-400' : 'text-emerald-800'}"></i>
-              ${isIcon ? '' : `<span class="truncate">${item.label}</span>`}
+              ${isIcon ? '' : `<span class="truncate flex-1 text-left">${item.label}</span>`}
+              ${!isIcon && item.category === 'custom_plugin' ? '<span class="px-1.5 py-0.2 rounded bg-sky-100 text-sky-900 text-[9px] font-black">EXT</span>' : ''}
             </button>`;
         }).join('');
       }
@@ -1144,7 +1345,7 @@
     function renderProcessTimeline() {
       const el = document.getElementById('process-timeline');
       if (!el) return;
-      const steps = getAllowedNavItemsForCurrentUser().slice(0, 8);
+      const steps = getAllowedNavItemsForCurrentUser().filter(m => m.inTimeline);
       el.innerHTML = `
         <div class="flex items-center justify-between min-w-[780px] gap-1">
           ${steps.map((s, idx) => {
@@ -1169,7 +1370,7 @@
     }
 
     function selectMainTab(tabId) {
-      const targetItem = NAV_ITEMS.find(i => i.id === tabId);
+      const targetItem = TanurModules.get(tabId);
       if (targetItem?.adminOnly && !isSuperAdmin()) {
         showToast('Akses ditolak: Modul ini hanya untuk Super Admin.', 'error');
         return;
@@ -1252,7 +1453,7 @@
               </button>
 
               <div class="pt-2 border-t border-slate-100 text-[10.5px] text-slate-500 text-center leading-relaxed">
-                Data jamaah dilindungi enkripsi <strong>AES-GCM 256-Bit</strong>. Akun &amp; hak akses dikelola oleh <strong>Super Admin</strong>.
+                Data jamaah dilindungi enkripsi <strong>AES-GCM 256-Bit</strong>. Akun &amp; modul dikelola oleh <strong>Super Admin</strong>.
               </div>
             </form>
           </div>
@@ -1303,7 +1504,7 @@
       loginSecurityState.showPassword = false;
 
       startAuthenticatedSession(candidate);
-      if (isSuperAdmin() === false && NAV_ITEMS.find(n => n.id === appState.activeTab)?.adminOnly) {
+      if (isSuperAdmin() === false && TanurModules.get(appState.activeTab)?.adminOnly) {
         appState.activeTab = 'manifest';
       }
       recordAuthAuditLog(candidate.username, 'BERHASIL', `Login sebagai ${candidate.role}`);
@@ -3342,21 +3543,48 @@
     // =========================================================================
     // 13. MODUL 9: FOLDER MANAGE & KONEKSI GOOGLE DRIVE STORAGE
     // =========================================================================
+    function extractGoogleDriveFolderId(urlOrId) {
+      const s = String(urlOrId || '').trim();
+      if (!s) return '';
+      const folderMatch = s.match(/\/folders\/([a-zA-Z0-9_-]+)/);
+      if (folderMatch) return folderMatch[1];
+      const idParamMatch = s.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      if (idParamMatch) return idParamMatch[1];
+      if (/^[a-zA-Z0-9_-]{10,}$/.test(s)) return s;
+      return '';
+    }
+
+    function extractGoogleDriveFileId(urlOrId) {
+      const s = String(urlOrId || '').trim();
+      if (!s) return '';
+      const fileMatch = s.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) || s.match(/\/d\/([a-zA-Z0-9_-]+)/);
+      if (fileMatch) return fileMatch[1];
+      const idParamMatch = s.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      if (idParamMatch) return idParamMatch[1];
+      if (/^[a-zA-Z0-9_-]{10,}$/.test(s)) return s;
+      return '';
+    }
+
     function ensureGoogleDriveArchiveState() {
       if (!appState.googleDrive) {
         appState.googleDrive = {
-          connected: true,
-          rootFolderUrl: 'https://drive.google.com/drive/folders/tanur-manifest-archive',
+          connected: false,
+          rootFolderUrl: '',
+          apiKey: '',
+          oauthToken: '',
+          lastSyncAt: '',
           batchFolders: {},
           files: {}
         };
       }
+      if (!appState.googleDrive.batchFolders) appState.googleDrive.batchFolders = {};
+      if (!appState.googleDrive.files) appState.googleDrive.files = {};
       const b = getCurrentBatch();
       if (!appState.googleDrive.files[b.id]) {
         appState.googleDrive.files[b.id] = [
-          { id: 'gd-1', name: `${b.code}_MANIFEST_RESMI.xlsx`, type: 'Excel Manifest', size: '48 KB', date: '08/08/2026', generator: 'manifest_excel' },
-          { id: 'gd-2', name: `${b.code}_MANIFEST_RESMI.pdf`, type: 'PDF Manifest', size: '142 KB', date: '08/08/2026', generator: 'manifest_pdf' },
-          { id: 'gd-3', name: `${b.code}_SISKOPATUH.xlsx`, type: 'SISKOPATUH', size: '39 KB', date: '08/08/2026', generator: 'siskopatuh_excel' }
+          { id: 'gd-1', source: 'system', name: `${b.code}_MANIFEST_RESMI.xlsx`, type: 'Excel Manifest', size: '48 KB', date: '08/08/2026', generator: 'manifest_excel' },
+          { id: 'gd-2', source: 'system', name: `${b.code}_MANIFEST_RESMI.pdf`, type: 'PDF Manifest', size: '142 KB', date: '08/08/2026', generator: 'manifest_pdf' },
+          { id: 'gd-3', source: 'system', name: `${b.code}_SISKOPATUH.xlsx`, type: 'SISKOPATUH', size: '39 KB', date: '08/08/2026', generator: 'siskopatuh_excel' }
         ];
       }
       return appState.googleDrive;
@@ -3365,52 +3593,99 @@
     function renderFolderManageModule() {
       const b = getCurrentBatch();
       const gd = ensureGoogleDriveArchiveState();
-      const batchUrl = gd.batchFolders[b.id] || gd.rootFolderUrl;
+      const batchUrl = gd.batchFolders[b.id] || gd.rootFolderUrl || '';
+      const folderId = extractGoogleDriveFolderId(batchUrl);
+      const isConnected = Boolean(folderId);
       const files = gd.files[b.id] || [];
 
       return `
         <div class="space-y-4 text-xs">
+          <!-- Header & Quick Actions -->
           <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs flex flex-wrap items-center justify-between gap-3">
             <div>
-              <div class="text-[10px] font-extrabold uppercase text-emerald-700">Arsip Kloter Terintegrasi Google Drive Storage</div>
-              <h2 class="text-base font-black text-emerald-950">Folder Manage — ${b.code}</h2>
+              <div class="flex items-center gap-2">
+                <span class="text-[10px] font-extrabold uppercase text-emerald-700">Arsip Kloter Terintegrasi Google Drive Storage</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${isConnected ? 'bg-emerald-100 text-emerald-900' : 'bg-amber-100 text-amber-900'}">
+                  ${isConnected ? '● Google Drive Terhubung' : '○ Belum Tertaut Folder Drive'}
+                </span>
+              </div>
+              <h2 class="text-base font-black text-emerald-950 mt-0.5">Folder Manage — ${b.code}</h2>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <a href="${batchUrl}" target="_blank" rel="noopener" class="px-3 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-extrabold">↗ Buka di Google Drive</a>
+              ${batchUrl ? `<a href="${batchUrl}" target="_blank" rel="noopener" class="px-3 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-extrabold">↗ Buka Folder Google Drive</a>` : ''}
+              <button type="button" onclick="openAddGoogleDriveLinkModal()" class="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 font-extrabold">🔗 Tautkan File Google Drive</button>
               <label class="px-3 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-extrabold cursor-pointer">
-                📤 Simpan File ke Folder Drive
+                📤 Upload File ke Drive &amp; Arsip
                 <input type="file" onchange="uploadFileToBatchDriveFolder(event)" class="hidden" />
               </label>
             </div>
           </div>
 
-          <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
-            <label class="font-extrabold text-slate-700">Link Folder Google Drive Kloter Ini:</label>
-            <div class="flex gap-2">
-              <input id="gd-folder-url-input" value="${batchUrl}" class="flex-1 border border-slate-300 rounded-xl px-3 py-1.5 font-mono text-xs" />
-              <button type="button" onclick="saveBatchGoogleDriveUrl()" class="px-4 py-1.5 rounded-xl bg-amber-400 text-emerald-950 font-extrabold">Simpan Link</button>
+          <!-- Google Drive Connection Config Card -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+              <div class="font-black text-emerald-950 flex items-center gap-1.5">
+                <i data-lucide="hard-drive" class="w-4 h-4 text-emerald-700"></i>
+                <span>Pengaturan Koneksi Folder Google Drive Kloter</span>
+              </div>
+              ${gd.lastSyncAt ? `<span class="text-[10.5px] text-slate-500">Sinkronisasi Drive terakhir: <strong>${gd.lastSyncAt}</strong></span>` : ''}
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+              <div class="lg:col-span-6">
+                <label class="font-extrabold text-slate-700">URL Folder Google Drive Kloter Ini</label>
+                <input id="gd-folder-url-input" value="${batchUrl}" placeholder="https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOpQrStUvWxYz" class="w-full border border-slate-300 rounded-xl px-3 py-1.5 mt-0.5 font-mono text-xs" />
+                <div class="text-[10px] text-slate-500 mt-0.5">Folder ID terdeteksi: <strong class="font-mono text-emerald-800">${folderId || '-'}</strong></div>
+              </div>
+              <div class="lg:col-span-3">
+                <label class="font-extrabold text-slate-700">Google Drive API Key (Opsional)</label>
+                <input id="gd-api-key-input" type="password" value="${gd.apiKey || ''}" placeholder="AIzaSy... (untuk baca isi folder)" class="w-full border border-slate-300 rounded-xl px-3 py-1.5 mt-0.5 font-mono text-xs" />
+              </div>
+              <div class="lg:col-span-3">
+                <label class="font-extrabold text-slate-700">OAuth Access Token (Opsional)</label>
+                <input id="gd-oauth-token-input" type="password" value="${gd.oauthToken || ''}" placeholder="ya29... (untuk upload langsung)" class="w-full border border-slate-300 rounded-xl px-3 py-1.5 mt-0.5 font-mono text-xs" />
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 pt-1">
+              <button type="button" onclick="saveBatchGoogleDriveUrl()" class="px-4 py-1.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-extrabold">✓ Simpan &amp; Koneksikan Folder</button>
+              <button type="button" onclick="syncFilesFromGoogleDriveFolder()" class="px-4 py-1.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-extrabold">🔄 Sinkronkan Daftar File Google Drive</button>
             </div>
           </div>
 
-          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+          <!-- Archived & Connected Google Drive Files Table -->
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-x-auto custom-scroll shadow-2xs">
             <table class="w-full text-xs">
               <thead class="bg-emerald-950 text-white text-left">
                 <tr>
                   <th class="px-3 py-2.5">Nama File Tersimpan</th>
-                  <th class="px-3 py-2.5">Kategori</th>
-                  <th class="px-3 py-2.5">Ukuran</th>
-                  <th class="px-3 py-2.5 text-center">Aksi</th>
+                  <th class="px-3 py-2.5">Sumber / Kategori</th>
+                  <th class="px-3 py-2.5">Ukuran &amp; Tanggal</th>
+                  <th class="px-3 py-2.5 text-center">Lihat &amp; Download</th>
                 </tr>
               </thead>
-              <tbody class="divide-y">
-                ${files.map(f => `
+              <tbody class="divide-y divide-slate-200">
+                ${files.length === 0 ? `
+                  <tr><td colspan="4" class="px-4 py-6 text-center text-slate-400">Belum ada file terhubung di folder kloter ini.</td></tr>
+                ` : files.map(f => `
                   <tr class="hover:bg-slate-50">
-                    <td class="px-3 py-2 font-extrabold text-slate-900">📄 ${f.name}</td>
-                    <td class="px-3 py-2">${f.type}</td>
-                    <td class="px-3 py-2 font-mono text-slate-500">${f.size}</td>
-                    <td class="px-3 py-2 text-center space-x-1">
-                      <button type="button" onclick="viewArchivedDriveFile('${f.id}')" class="px-2.5 py-1 rounded-lg bg-sky-100 text-sky-900 font-bold">👁 Lihat</button>
-                      <button type="button" onclick="downloadArchivedDriveFile('${f.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-800 text-white font-bold">⬇ Download</button>
+                    <td class="px-3 py-2.5">
+                      <div class="font-extrabold text-slate-900 flex items-center gap-1.5">
+                        <span>${f.source === 'gdrive' ? '☁' : '📄'}</span>
+                        <span>${f.name}</span>
+                      </div>
+                      ${f.driveFileId ? `<div class="text-[10px] font-mono text-sky-700">Drive ID: ${f.driveFileId}</div>` : ''}
+                    </td>
+                    <td class="px-3 py-2.5">
+                      <span class="px-2 py-0.5 rounded-lg text-[10px] font-extrabold ${f.source === 'gdrive' ? 'bg-sky-100 text-sky-900' : 'bg-emerald-100 text-emerald-900'}">
+                        ${f.source === 'gdrive' ? 'Google Drive' : (f.type || 'Arsip Sistem')}
+                      </span>
+                    </td>
+                    <td class="px-3 py-2.5 font-mono text-slate-500 text-[11px]">${f.size || '-'} • ${f.date || '-'}</td>
+                    <td class="px-3 py-2.5 text-center whitespace-nowrap space-x-1">
+                      <button type="button" onclick="viewArchivedDriveFile('${f.id}')" class="px-2.5 py-1 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-900 font-extrabold">👁 Lihat</button>
+                      <button type="button" onclick="downloadArchivedDriveFile('${f.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-800 hover:bg-emerald-900 text-white font-extrabold">⬇ Download</button>
+                      ${f.source !== 'system' ? `<button type="button" onclick="removeArchivedDriveFile('${f.id}')" class="px-2 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-800 font-bold" title="Hapus dari Daftar">🗑</button>` : ''}
                     </td>
                   </tr>
                 `).join('')}
@@ -3423,20 +3698,169 @@
     function saveBatchGoogleDriveUrl() {
       const b = getCurrentBatch();
       const gd = ensureGoogleDriveArchiveState();
-      gd.batchFolders[b.id] = document.getElementById('gd-folder-url-input')?.value.trim() || gd.rootFolderUrl;
+      const urlVal = (document.getElementById('gd-folder-url-input')?.value || '').trim();
+      const apiKeyVal = (document.getElementById('gd-api-key-input')?.value || '').trim();
+      const oauthVal = (document.getElementById('gd-oauth-token-input')?.value || '').trim();
+      gd.batchFolders[b.id] = urlVal;
+      if (!gd.rootFolderUrl && urlVal) gd.rootFolderUrl = urlVal;
+      gd.apiKey = apiKeyVal;
+      gd.oauthToken = oauthVal;
+      gd.connected = Boolean(extractGoogleDriveFolderId(urlVal));
       saveState();
-      showToast('Tautan Folder Google Drive kloter berhasil disimpan.');
+      renderCurrentTab();
+      showToast(gd.connected ? '✓ Folder Google Drive berhasil dihubungkan dengan kloter ini.' : 'Link disimpan. Masukkan URL folder Google Drive yang valid agar terhubung.');
     }
 
-    function uploadFileToBatchDriveFolder(event) {
+    async function syncFilesFromGoogleDriveFolder() {
+      saveBatchGoogleDriveUrl();
+      const b = getCurrentBatch();
+      const gd = ensureGoogleDriveArchiveState();
+      const folderId = extractGoogleDriveFolderId(gd.batchFolders[b.id] || gd.rootFolderUrl);
+      if (!folderId) {
+        showToast('Masukkan URL Folder Google Drive terlebih dahulu.', 'warn');
+        return;
+      }
+      if (!gd.apiKey && !gd.oauthToken) {
+        showToast('Masukkan Google Drive API Key atau OAuth Token untuk membaca daftar file otomatis, atau gunakan tombol "Tautkan File Google Drive".', 'warn');
+        return;
+      }
+      try {
+        const query = encodeURIComponent(`'${folderId}' in parents and trashed = false`);
+        const fields = encodeURIComponent('files(id,name,mimeType,size,modifiedTime,webViewLink,webContentLink)');
+        const endpoint = gd.oauthToken
+          ? `https://www.googleapis.com/drive/v3/files?q=${query}&fields=${fields}&pageSize=100`
+          : `https://www.googleapis.com/drive/v3/files?q=${query}&fields=${fields}&pageSize=100&key=${encodeURIComponent(gd.apiKey)}`;
+        const headers = gd.oauthToken ? { Authorization: `Bearer ${gd.oauthToken}` } : {};
+        const res = await fetch(endpoint, { headers });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data?.error?.message || `HTTP ${res.status}`);
+        }
+        const driveFiles = Array.isArray(data.files) ? data.files : [];
+        const existingNonDrive = (gd.files[b.id] || []).filter(f => f.source !== 'gdrive');
+        const mappedDrive = driveFiles.map(df => ({
+          id: `gdrive-${df.id}`,
+          driveFileId: df.id,
+          source: 'gdrive',
+          name: df.name,
+          mimeType: df.mimeType || '',
+          type: 'Google Drive File',
+          size: df.size ? `${Math.max(1, Math.round(Number(df.size) / 1024))} KB` : 'Google Docs/Sheet',
+          date: df.modifiedTime ? new Date(df.modifiedTime).toLocaleDateString('id-ID') : '-',
+          webViewLink: df.webViewLink || `https://drive.google.com/file/d/${df.id}/view`,
+          previewUrl: `https://drive.google.com/file/d/${df.id}/preview`,
+          downloadUrl: df.webContentLink || `https://drive.google.com/uc?export=download&id=${df.id}`
+        }));
+        gd.files[b.id] = [...mappedDrive, ...existingNonDrive];
+        gd.lastSyncAt = new Date().toLocaleTimeString('id-ID');
+        saveState();
+        renderCurrentTab();
+        showToast(`☁ Berhasil menyinkronkan ${mappedDrive.length} file dari Google Drive!`);
+      } catch (err) {
+        showToast('Gagal membaca folder Google Drive: ' + err.message, 'error');
+      }
+    }
+
+    function openAddGoogleDriveLinkModal() {
+      const host = document.getElementById('confirm-modal-host');
+      host.innerHTML = `
+        <div class="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-3">
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-4 space-y-3 text-xs">
+            <div class="flex items-center justify-between border-b pb-2">
+              <h3 class="font-black text-sm text-emerald-950">🔗 Tautkan File dari Google Drive</h3>
+              <button type="button" onclick="closeConfirmActionModal()" class="px-2 py-1 rounded-lg bg-slate-100 font-bold">✕</button>
+            </div>
+            <p class="text-[11px] text-slate-600">Tempel link file Google Drive (PDF, Excel, Google Sheets, Paspor Zip, dll.) agar dapat langsung dilihat &amp; diunduh dari folder kloter ini.</p>
+            <div>
+              <label class="font-extrabold text-slate-700">Nama File / Dokumen</label>
+              <input id="gdl-name" placeholder="Contoh: Tiket_Garuda_42Pax.pdf" class="w-full border border-slate-300 rounded-xl px-2.5 py-1.5 mt-0.5 font-bold" />
+            </div>
+            <div>
+              <label class="font-extrabold text-slate-700">Link Share Google Drive</label>
+              <input id="gdl-url" placeholder="https://drive.google.com/file/d/1AbCdEfGh.../view?usp=sharing" class="w-full border border-slate-300 rounded-xl px-2.5 py-1.5 mt-0.5 font-mono" />
+            </div>
+            <div class="flex justify-end gap-2 pt-2 border-t">
+              <button type="button" onclick="closeConfirmActionModal()" class="px-3 py-1.5 rounded-xl bg-slate-100 font-bold">Batal</button>
+              <button type="button" onclick="saveLinkedGoogleDriveFile()" class="px-4 py-1.5 rounded-xl bg-emerald-800 text-white font-extrabold">Simpan Tautan</button>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function saveLinkedGoogleDriveFile() {
+      const name = (document.getElementById('gdl-name')?.value || '').trim();
+      const rawUrl = (document.getElementById('gdl-url')?.value || '').trim();
+      const fileId = extractGoogleDriveFileId(rawUrl);
+      if (!name || !rawUrl) {
+        showToast('Nama file dan link Google Drive wajib diisi.', 'warn');
+        return;
+      }
+      const b = getCurrentBatch();
+      const gd = ensureGoogleDriveArchiveState();
+      gd.files[b.id].unshift({
+        id: `gdrive-link-${Date.now()}`,
+        driveFileId: fileId,
+        source: 'gdrive',
+        name,
+        type: 'Google Drive Link',
+        size: 'Cloud Drive',
+        date: new Date().toLocaleDateString('id-ID'),
+        webViewLink: rawUrl,
+        previewUrl: fileId ? `https://drive.google.com/file/d/${fileId}/preview` : rawUrl,
+        downloadUrl: fileId ? `https://drive.google.com/uc?export=download&id=${fileId}` : rawUrl
+      });
+      closeConfirmActionModal();
+      saveState();
+      renderCurrentTab();
+      showToast(`File "${name}" berhasil ditautkan ke Folder Manage.`);
+    }
+
+    async function uploadFileToBatchDriveFolder(event) {
       const file = event.target.files?.[0];
       if (!file) return;
+      const b = getCurrentBatch();
+      const gd = ensureGoogleDriveArchiveState();
+      const folderId = extractGoogleDriveFolderId(gd.batchFolders[b.id] || gd.rootFolderUrl);
+
+      if (gd.oauthToken && folderId) {
+        try {
+          const metadata = { name: file.name, parents: [folderId] };
+          const form = new FormData();
+          form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+          form.append('file', file);
+          const res = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,size,webViewLink,webContentLink', {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${gd.oauthToken}` },
+            body: form
+          });
+          const uploaded = await res.json();
+          if (!res.ok) throw new Error(uploaded?.error?.message || `HTTP ${res.status}`);
+          gd.files[b.id].unshift({
+            id: `gdrive-${uploaded.id}`,
+            driveFileId: uploaded.id,
+            source: 'gdrive',
+            name: uploaded.name || file.name,
+            type: 'Google Drive Upload',
+            size: `${Math.max(1, Math.round(file.size / 1024))} KB`,
+            date: new Date().toLocaleDateString('id-ID'),
+            webViewLink: uploaded.webViewLink || `https://drive.google.com/file/d/${uploaded.id}/view`,
+            previewUrl: `https://drive.google.com/file/d/${uploaded.id}/preview`,
+            downloadUrl: uploaded.webContentLink || `https://drive.google.com/uc?export=download&id=${uploaded.id}`
+          });
+          saveState();
+          renderCurrentTab();
+          showToast(`☁ File "${file.name}" berhasil di-upload langsung ke Google Drive!`);
+          return;
+        } catch (err) {
+          showToast('Upload langsung ke API Drive gagal, menyimpan ke arsip terenkripsi lokal: ' + err.message, 'warn');
+        }
+      }
+
       const reader = new FileReader();
       reader.onload = (e) => {
-        const b = getCurrentBatch();
-        const gd = ensureGoogleDriveArchiveState();
         gd.files[b.id].unshift({
           id: `gd-${Date.now()}`,
+          source: 'local_archive',
           name: file.name,
           type: 'Lampiran Kloter',
           size: `${Math.max(1, Math.round(file.size / 1024))} KB`,
@@ -3455,15 +3879,40 @@
       const gd = ensureGoogleDriveArchiveState();
       const f = (gd.files[b.id] || []).find(x => x.id === fileId);
       if (!f) return;
+      const modal = document.getElementById('doc-review-modal');
+      document.getElementById('doc-review-title').textContent = `👁 Pratinjau File — ${f.name}`;
+
+      if (f.previewUrl || f.webViewLink) {
+        const embedUrl = f.previewUrl || f.webViewLink;
+        document.getElementById('doc-review-body').innerHTML = `
+          <div class="space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-2 rounded-xl border">
+              <span class="font-bold text-slate-700">Pratinjau Terintegrasi Google Drive</span>
+              <div class="flex gap-1.5">
+                <a href="${f.webViewLink || embedUrl}" target="_blank" rel="noopener" class="px-3 py-1 rounded-lg bg-sky-700 text-white font-extrabold">↗ Buka di Tab Drive</a>
+                <a href="${f.downloadUrl || f.webViewLink}" target="_blank" rel="noopener" class="px-3 py-1 rounded-lg bg-emerald-800 text-white font-extrabold">⬇ Download</a>
+              </div>
+            </div>
+            <iframe src="${embedUrl}" class="w-full h-[70vh] rounded-xl border bg-white" allow="autoplay"></iframe>
+          </div>`;
+        modal.classList.remove('hidden');
+        return;
+      }
+
       if (f.dataUrl) {
-        const modal = document.getElementById('doc-review-modal');
-        document.getElementById('doc-review-title').textContent = `👁 Pratinjau File — ${f.name}`;
         document.getElementById('doc-review-body').innerHTML = f.dataUrl.startsWith('data:image')
-          ? `<img src="${f.dataUrl}" class="max-h-[70vh] mx-auto rounded-xl border" />`
+          ? `<div class="flex flex-col items-center gap-2"><img src="${f.dataUrl}" class="max-h-[70vh] mx-auto rounded-xl border" /><a href="${f.dataUrl}" download="${f.name}" class="px-4 py-1.5 rounded-xl bg-emerald-800 text-white font-extrabold">⬇ Download File</a></div>`
           : `<iframe src="${f.dataUrl}" class="w-full h-[70vh] rounded-xl border"></iframe>`;
         modal.classList.remove('hidden');
-      } else {
-        showToast(`Menampilkan ringkasan arsip ${f.name} (${b.title}).`);
+        return;
+      }
+
+      if (f.generator === 'manifest_excel' || f.generator === 'manifest_pdf') {
+        selectMainTab('manifest');
+        showToast(`Menampilkan data ${f.name}.`);
+      } else if (f.generator === 'siskopatuh_excel') {
+        selectMainTab('siskopatuh');
+        showToast(`Menampilkan data ${f.name}.`);
       }
     }
 
@@ -3475,12 +3924,27 @@
       if (f.generator === 'manifest_excel') { exportManifestExcel(); return; }
       if (f.generator === 'manifest_pdf') { exportManifestPdf(); return; }
       if (f.generator === 'siskopatuh_excel') { exportSiskopatuhExcel(); return; }
+      if (f.downloadUrl) {
+        window.open(f.downloadUrl, '_blank', 'noopener');
+        showToast(`Mengunduh "${f.name}" dari Google Drive...`);
+        return;
+      }
       if (f.dataUrl) {
         const a = document.createElement('a');
         a.href = f.dataUrl;
         a.download = f.name;
         a.click();
+        showToast(`File "${f.name}" berhasil diunduh.`);
       }
+    }
+
+    function removeArchivedDriveFile(fileId) {
+      const b = getCurrentBatch();
+      const gd = ensureGoogleDriveArchiveState();
+      gd.files[b.id] = (gd.files[b.id] || []).filter(x => x.id !== fileId);
+      saveState();
+      renderCurrentTab();
+      showToast('File dihapus dari daftar arsip kloter.');
     }
 
     // =========================================================================
@@ -3751,7 +4215,7 @@
     }
 
     // =========================================================================
-    // 15. MODUL 11: CLOUDFLARE ONLINE SYNC (E2EE + BEARER TOKEN + ANTI-OVERWRITE)
+    // 15. MODUL 11: CLOUDFLARE ONLINE SYNC (D1 SQL + KV + E2EE + ANTI-OVERWRITE)
     // =========================================================================
     let cfPushDebounceTimer = null;
 
@@ -3762,13 +4226,13 @@
       const cf = appState.cloudflare || {};
       if (cf.enabled && cf.status === 'online') {
         dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
-        label.textContent = 'CF Online (E2EE)';
+        label.textContent = 'CF Online (D1/KV)';
       } else if (cf.enabled && cf.status === 'connecting') {
         dot.className = 'w-2 h-2 rounded-full bg-sky-400 animate-ping';
         label.textContent = 'Menghubungkan...';
       } else if (cf.enabled) {
         dot.className = 'w-2 h-2 rounded-full bg-amber-400';
-        label.textContent = 'CF Siap (Cek KV)';
+        label.textContent = 'CF Siap (Cek D1/KV)';
       } else {
         dot.className = 'w-2 h-2 rounded-full bg-amber-400';
         label.textContent = 'Lokal (E2EE)';
@@ -3821,6 +4285,7 @@
           body: JSON.stringify({
             revision: appState.revision || 1,
             updatedAt: Date.now(),
+            state: appState,
             envelope: payloadEnvelope
           })
         });
@@ -3839,14 +4304,14 @@
           throw new Error(errMsg);
         }
         if (!contentType.includes('application/json')) {
-          throw new Error('Endpoint /api/state belum aktif (pastikan folder functions/api/state.js ikut ter-upload & binding TANUR_KV terpasang).');
+          throw new Error('Endpoint /api/state belum aktif (pastikan functions/api/state.js & binding DB / TANUR_KV terpasang).');
         }
         appState.cloudflare.status = 'online';
         appState.cloudflare.lastError = '';
         appState.cloudflare.lastSyncTime = new Date().toLocaleTimeString('id-ID');
         updateCloudflareHeaderBadge();
         if (appState.activeTab === 'cloudflare') renderCurrentTab();
-        if (!silent) showToast('☁ Terhubung Online! Data terenkripsi AES-256 tersimpan di Cloudflare KV.');
+        if (!silent) showToast('☁ Terhubung Online! Data tersimpan di Database Cloudflare (D1/KV).');
       } catch (err) {
         appState.cloudflare.status = 'offline';
         appState.cloudflare.lastError = err.message;
@@ -3878,6 +4343,8 @@
           remoteState = await decryptStatePayload(data.envelope, secret);
         } else if (data && data.state) {
           remoteState = data.state;
+        } else if (data && Array.isArray(data.batches)) {
+          remoteState = data;
         }
 
         const norm = normalizeLoadedState(remoteState);
@@ -3892,9 +4359,10 @@
             appState.cloudflare = keepCf;
             appState.activeUserId = keepUser;
             appState.isAuthenticated = keepAuth;
+            applySavedModuleRegistryState();
             await persistEncryptedStateLocally();
             renderCurrentTab();
-            if (!silent) showToast(`☁ Data terenkripsi terbaru (Revisi #${remoteRev}) berhasil ditarik dari Cloudflare.`);
+            if (!silent) showToast(`☁ Data terbaru (Revisi #${remoteRev}) berhasil ditarik dari Cloudflare.`);
           } else {
             updateCloudflareHeaderBadge();
           }
@@ -3914,7 +4382,8 @@
       const secret = appState.securitySettings?.e2eeSecret || DEFAULT_E2EE_SECRET;
       const envelope = await encryptStatePayload(appState, secret);
       const bundle = {
-        app: 'Tanur Manifest & Departure Ops',
+        app: APP_BUILD_INFO.name,
+        version: APP_BUILD_INFO.version,
         exportedAt: new Date().toISOString(),
         revision: appState.revision || 1,
         envelope
@@ -3941,6 +4410,7 @@
           appState.isAuthenticated = keepAuth;
           appState.activeUserId = keepUser;
           appState.revision = (Number(appState.revision) || 1) + 1;
+          applySavedModuleRegistryState();
           await persistEncryptedStateLocally();
           renderCurrentTab();
           showToast('✓ Data backup terenkripsi berhasil dipulihkan!');
@@ -3978,15 +4448,29 @@ export async function onRequestGet({ request, env }) {
   }
   const url = new URL(request.url);
   const room = url.searchParams.get('room') || 'tanur-pusat-2026';
-  if (!env.TANUR_KV) {
-    return new Response(JSON.stringify({ error: 'Binding TANUR_KV belum dipasang' }), {
-      status: 500,
-      headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' }
+
+  // Prioritas 1: Cloudflare D1 Database (env.DB) jika terpasang
+  if (env.DB) {
+    try {
+      await env.DB.prepare('CREATE TABLE IF NOT EXISTS app_state_rooms (room_id TEXT PRIMARY KEY, payload TEXT NOT NULL, revision INTEGER DEFAULT 1, updated_at INTEGER)').run();
+      const row = await env.DB.prepare('SELECT payload FROM app_state_rooms WHERE room_id = ?').bind(room).first();
+      if (row && row.payload) {
+        return new Response(row.payload, { headers: { ...CORS_HEADERS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+      }
+    } catch (e) {}
+  }
+
+  // Prioritas 2: Cloudflare KV Fallback (env.TANUR_KV)
+  if (env.TANUR_KV) {
+    const data = await env.TANUR_KV.get('state:' + room);
+    return new Response(data || JSON.stringify({ state: null }), {
+      headers: { ...CORS_HEADERS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
     });
   }
-  const data = await env.TANUR_KV.get('state:' + room);
-  return new Response(data || JSON.stringify({ state: null }), {
-    headers: { ...CORS_HEADERS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+
+  return new Response(JSON.stringify({ error: 'Binding DB (D1) maupun TANUR_KV belum dipasang' }), {
+    status: 500,
+    headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' }
   });
 }
 
@@ -3999,58 +4483,73 @@ export async function onRequestPost({ request, env }) {
   }
   const url = new URL(request.url);
   const room = url.searchParams.get('room') || 'tanur-pusat-2026';
-  if (!env.TANUR_KV) {
-    return new Response(JSON.stringify({ error: 'Binding TANUR_KV belum dipasang' }), {
-      status: 500,
-      headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' }
-    });
-  }
   const incomingRaw = await request.text();
   const incoming = JSON.parse(incomingRaw);
-  const existingRaw = await env.TANUR_KV.get('state:' + room);
-  if (existingRaw) {
-    const existing = JSON.parse(existingRaw);
-    if ((existing.revision || 0) > (incoming.revision || 0)) {
-      return new Response(JSON.stringify({ error: 'Conflict: Server memiliki revisi lebih baru', serverRevision: existing.revision }), {
+
+  if (env.DB) {
+    await env.DB.prepare('CREATE TABLE IF NOT EXISTS app_state_rooms (room_id TEXT PRIMARY KEY, payload TEXT NOT NULL, revision INTEGER DEFAULT 1, updated_at INTEGER)').run();
+    const existing = await env.DB.prepare('SELECT revision FROM app_state_rooms WHERE room_id = ?').bind(room).first();
+    if (existing && (existing.revision || 0) > (incoming.revision || 0)) {
+      return new Response(JSON.stringify({ error: 'Conflict: Server D1 memiliki revisi lebih baru', serverRevision: existing.revision }), {
         status: 409,
         headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' }
       });
     }
+    await env.DB.prepare('INSERT INTO app_state_rooms (room_id, payload, revision, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(room_id) DO UPDATE SET payload=excluded.payload, revision=excluded.revision, updated_at=excluded.updated_at')
+      .bind(room, incomingRaw, incoming.revision || 1, Date.now()).run();
   }
-  await env.TANUR_KV.put('state:' + room, incomingRaw);
-  return new Response(JSON.stringify({ ok: true, revision: incoming.revision, savedAt: Date.now() }), {
+
+  if (env.TANUR_KV) {
+    await env.TANUR_KV.put('state:' + room, incomingRaw);
+  }
+
+  if (!env.DB && !env.TANUR_KV) {
+    return new Response(JSON.stringify({ error: 'Binding DB (D1) maupun TANUR_KV belum dipasang' }), {
+      status: 500,
+      headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' }
+    });
+  }
+
+  return new Response(JSON.stringify({ ok: true, storage: env.DB ? 'D1+KV' : 'KV', revision: incoming.revision, savedAt: Date.now() }), {
     headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' }
   });
 }`;
       const wranglerCode = `name = "tanur-ops"
-pages_build_output_dir = "."
+pages_build_output_dir = "dist"
 compatibility_date = "2026-08-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "tanur-ops-db"
+database_id = "ISI_DENGAN_D1_DATABASE_ID_ANDA"
+migrations_dir = "migrations"
 
 [[kv_namespaces]]
 binding = "TANUR_KV"
-id = "67ece39bb207460b9892cf7911eb63f4"`;
+id = "ISI_DENGAN_KV_NAMESPACE_ID_ANDA"`;
 
       return `
         <div class="space-y-4 text-xs">
           <div class="bg-emerald-950 text-white rounded-2xl border border-emerald-800 p-4 sm:p-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
             <div>
-              <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">AES-256 E2EE + Bearer Token + Optimistic Locking • https://tanur-ops.pages.dev/</div>
-              <h2 class="text-base sm:text-lg font-black text-white mt-0.5">Deploy Aplikasi &amp; Database Terenkripsi ke Cloudflare Pages</h2>
-              <p class="text-[11px] text-emerald-200 mt-1">Dilengkapi enkripsi <strong>AES-GCM 256-Bit</strong>, validasi <strong>API Bearer Token</strong> di server, dan <strong>Anti-Timpa Data (Revisi #${appState.revision || 1})</strong>.</p>
+              <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">Kompatibel Struktur Tanur Ops (D1 SQL + KV + AES-256 E2EE)</div>
+              <h2 class="text-base sm:text-lg font-black text-white mt-0.5">Cloudflare Pages + D1 Database &amp; KV Sync</h2>
+              <p class="text-[11px] text-emerald-200 mt-1">Mendukung arsitektur folder <code>Tanur Ops/</code> (<code>index.html</code>, <code>functions/api/state.js</code>, <code>migrations/0001_integrated_database.sql</code>, dan <code>wrangler.toml</code>).</p>
             </div>
             <div class="flex flex-wrap gap-2">
               <a href="https://tanur-ops.pages.dev/" target="_blank" rel="noopener" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-black shadow-xs">↗ Buka tanur-ops.pages.dev</a>
               <button type="button" onclick="activateCloudflareOnlineNow()" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-emerald-950 font-black shadow-xs">⚡ Aktifkan &amp; Tes Mode Online</button>
-              <button type="button" onclick="downloadSingleHtmlForCloudflarePages()" class="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 font-black shadow-xs">⬇ 1. Download index.html</button>
+              <button type="button" onclick="downloadSingleHtmlForCloudflarePages()" class="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 font-black shadow-xs">⬇ 1. index.html</button>
               <button type="button" onclick="downloadCloudflarePagesFunctionFile()" class="px-3.5 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-700 text-white font-extrabold border border-emerald-600">⬇ 2. functions/api/state.js</button>
               <button type="button" onclick="downloadWranglerTomlFile()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-extrabold border border-slate-600">⬇ 3. wrangler.toml</button>
+              <button type="button" onclick="downloadD1MigrationSqlFile()" class="px-3.5 py-2 rounded-xl bg-indigo-800 hover:bg-indigo-700 text-white font-extrabold border border-indigo-600">⬇ 4. migrations/0001_integrated_database.sql</button>
             </div>
           </div>
 
           <div class="bg-white rounded-2xl border border-emerald-200 p-4 shadow-2xs flex flex-wrap items-center justify-between gap-3">
             <div>
               <div class="font-black text-emerald-950 text-sm">🔒 Backup &amp; Restore Database Terenkripsi (<code>.tanur.enc</code>)</div>
-              <p class="text-[11px] text-slate-600">Simpan cadangan seluruh Manifest, Grup Bus, Dokumen, dan Log Scan dalam format terenkripsi AES-256 ke komputer / Google Drive Anda.</p>
+              <p class="text-[11px] text-slate-600">Simpan cadangan seluruh Manifest, Grup Bus, Dokumen, Konfigurasi Modul, dan Log Scan dalam format terenkripsi AES-256.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <button type="button" onclick="downloadEncryptedBackupFile()" class="px-3.5 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-extrabold">⬇ Download Backup Terenkripsi</button>
@@ -4065,7 +4564,6 @@ id = "67ece39bb207460b9892cf7911eb63f4"`;
             <div class="bg-amber-50 border border-amber-300 rounded-2xl p-3.5 text-amber-950 space-y-1">
               <div class="font-black">ℹ Info Koneksi Database Cloud (${window.location.hostname || 'Preview Lokal'}):</div>
               <div class="text-[11px]">${cf.lastError}</div>
-              <div class="text-[11px] text-slate-700">Setelah file di-upload ke <strong>https://tanur-ops.pages.dev/</strong> beserta folder <code class="bg-white px-1 rounded">functions/api/state.js</code> dan binding <code class="bg-white px-1 rounded">TANUR_KV</code>, status otomatis berubah menjadi <strong>CF Online (E2EE)</strong>.</div>
             </div>
           ` : ''}
 
@@ -4073,9 +4571,9 @@ id = "67ece39bb207460b9892cf7911eb63f4"`;
             <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
               <label class="flex items-center gap-2 font-black text-emerald-950 cursor-pointer text-sm">
                 <input type="checkbox" ${cf.enabled ? 'checked' : ''} onchange="appState.cloudflare.enabled=this.checked; saveState(); updateCloudflareHeaderBadge(); renderCurrentTab();" class="w-4 h-4 accent-emerald-800" />
-                <span>Aktifkan Sinkronisasi Online Cloudflare</span>
+                <span>Aktifkan Sinkronisasi Online Cloudflare (D1 SQL + KV)</span>
               </label>
-              <span class="text-[11px] text-slate-500">Status saat ini: <strong class="${cf.status === 'online' ? 'text-emerald-700' : 'text-amber-700'}">${cf.status === 'online' ? 'TERHUBUNG ONLINE (AES-256)' : 'SIAP / MODE LOKAL'}</strong></span>
+              <span class="text-[11px] text-slate-500">Status saat ini: <strong class="${cf.status === 'online' ? 'text-emerald-700' : 'text-amber-700'}">${cf.status === 'online' ? 'TERHUBUNG ONLINE (D1/KV + AES-256)' : 'SIAP / MODE LOKAL'}</strong></span>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -4110,7 +4608,7 @@ id = "67ece39bb207460b9892cf7911eb63f4"`;
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div class="bg-slate-900 text-slate-100 rounded-2xl p-3.5 space-y-2">
               <div class="flex items-center justify-between">
-                <span class="font-mono text-[11px] font-bold text-amber-300">functions/api/state.js (Bearer Token + Anti-Timpa 409)</span>
+                <span class="font-mono text-[11px] font-bold text-amber-300">functions/api/state.js (D1 SQL + KV Hybrid + Bearer Token)</span>
                 <button type="button" onclick="copyTextSnippet('cf-code-statejs')" class="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-[10.5px]">📋 Copy Kode</button>
               </div>
               <textarea id="cf-code-statejs" readonly rows="8" class="w-full bg-slate-950 text-emerald-300 font-mono text-[10.5px] p-2.5 rounded-xl border border-slate-800 focus:outline-none">${stateJsCode}</textarea>
@@ -4118,10 +4616,10 @@ id = "67ece39bb207460b9892cf7911eb63f4"`;
 
             <div class="bg-slate-900 text-slate-100 rounded-2xl p-3.5 space-y-2">
               <div class="flex items-center justify-between">
-                <span class="font-mono text-[11px] font-bold text-amber-300">wrangler.toml &amp; Perintah CLI</span>
+                <span class="font-mono text-[11px] font-bold text-amber-300">wrangler.toml (D1 + KV Bindings)</span>
                 <button type="button" onclick="copyTextSnippet('cf-code-wrangler')" class="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-[10.5px]">📋 Copy Kode</button>
               </div>
-              <textarea id="cf-code-wrangler" readonly rows="8" class="w-full bg-slate-950 text-sky-300 font-mono text-[10.5px] p-2.5 rounded-xl border border-slate-800 focus:outline-none">${wranglerCode}\n\n# Tambahkan Environment Variable di Cloudflare Pages:\n# API_SECRET_TOKEN = "token-rahasia-tanur-2026"\n\nnpx wrangler pages deploy . --project-name=tanur-ops</textarea>
+              <textarea id="cf-code-wrangler" readonly rows="8" class="w-full bg-slate-950 text-sky-300 font-mono text-[10.5px] p-2.5 rounded-xl border border-slate-800 focus:outline-none">${wranglerCode}\n\n# Jalankan build & deploy sesuai struktur Tanur Ops:\nnpm run build && npx wrangler pages deploy dist --project-name=tanur-ops</textarea>
             </div>
           </div>
         </div>`;
@@ -4152,42 +4650,239 @@ id = "67ece39bb207460b9892cf7911eb63f4"`;
     }
 
     function downloadCloudflarePagesFunctionFile() {
-      const code = `const CORS_HEADERS = {\n  'Access-Control-Allow-Origin': '*',\n  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',\n  'Access-Control-Allow-Headers': 'Content-Type, Authorization'\n};\nfunction isAuthorized(request, env) {\n  if (!env.API_SECRET_TOKEN) return true;\n  const auth = request.headers.get('Authorization') || '';\n  return auth === 'Bearer ' + env.API_SECRET_TOKEN;\n}\nexport async function onRequestOptions() {\n  return new Response(null, { status: 204, headers: CORS_HEADERS });\n}\nexport async function onRequestGet({ request, env }) {\n  if (!isAuthorized(request, env)) return new Response(JSON.stringify({ error: 'Unauthorized: Bearer Token tidak valid' }), { status: 401, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } });\n  const url = new URL(request.url);\n  const room = url.searchParams.get('room') || 'tanur-pusat-2026';\n  if (!env.TANUR_KV) return new Response(JSON.stringify({ error: 'Binding TANUR_KV belum dipasang' }), { status: 500, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } });\n  const data = await env.TANUR_KV.get('state:' + room);\n  return new Response(data || JSON.stringify({ state: null }), { headers: { ...CORS_HEADERS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });\n}\nexport async function onRequestPost({ request, env }) {\n  if (!isAuthorized(request, env)) return new Response(JSON.stringify({ error: 'Unauthorized: Bearer Token tidak valid' }), { status: 401, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } });\n  const url = new URL(request.url);\n  const room = url.searchParams.get('room') || 'tanur-pusat-2026';\n  if (!env.TANUR_KV) return new Response(JSON.stringify({ error: 'Binding TANUR_KV belum dipasang' }), { status: 500, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } });\n  const incomingRaw = await request.text();\n  const incoming = JSON.parse(incomingRaw);\n  const existingRaw = await env.TANUR_KV.get('state:' + room);\n  if (existingRaw) {\n    const existing = JSON.parse(existingRaw);\n    if ((existing.revision || 0) > (incoming.revision || 0)) {\n      return new Response(JSON.stringify({ error: 'Conflict: Server memiliki revisi lebih baru', serverRevision: existing.revision }), { status: 409, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } });\n    }\n  }\n  await env.TANUR_KV.put('state:' + room, incomingRaw);\n  return new Response(JSON.stringify({ ok: true, revision: incoming.revision, savedAt: Date.now() }), { headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } });\n}\n`;
+      const code = document.getElementById('cf-code-statejs')?.value || '';
       triggerBlobFileDownload(new Blob([code], { type: 'application/javascript' }), 'state.js');
-      showToast('File functions/api/state.js (dengan Bearer Token & Anti-Timpa 409) berhasil diunduh.');
+      showToast('File functions/api/state.js (D1 + KV Hybrid) berhasil diunduh.');
     }
 
     function downloadWranglerTomlFile() {
-      const toml = `name = "tanur-ops"\npages_build_output_dir = "."\ncompatibility_date = "2026-08-01"\n\n[[kv_namespaces]]\nbinding = "TANUR_KV"\nid = "67ece39bb207460b9892cf7911eb63f4"\n`;
+      const toml = `name = "tanur-ops"\npages_build_output_dir = "dist"\ncompatibility_date = "2026-08-01"\n\n[[d1_databases]]\nbinding = "DB"\ndatabase_name = "tanur-ops-db"\ndatabase_id = "REPLACE_WITH_YOUR_D1_ID"\nmigrations_dir = "migrations"\n\n[[kv_namespaces]]\nbinding = "TANUR_KV"\nid = "REPLACE_WITH_YOUR_KV_ID"\n`;
       triggerBlobFileDownload(new Blob([toml], { type: 'text/plain' }), 'wrangler.toml');
-      showToast('File wrangler.toml (project: tanur-ops) berhasil diunduh.');
+      showToast('File wrangler.toml (D1 + KV) berhasil diunduh.');
+    }
+
+    function downloadD1MigrationSqlFile() {
+      const sql = `-- Migration 0001_integrated_database.sql (Tanur Ops D1 Schema)\nCREATE TABLE IF NOT EXISTS app_state_rooms (\n  room_id TEXT PRIMARY KEY,\n  payload TEXT NOT NULL,\n  revision INTEGER DEFAULT 1,\n  updated_at INTEGER\n);\n\nCREATE TABLE IF NOT EXISTS departure_batches (\n  id TEXT PRIMARY KEY,\n  code TEXT NOT NULL,\n  title TEXT NOT NULL,\n  departure_date TEXT,\n  airline TEXT,\n  return_airline TEXT,\n  hotel_madinah TEXT,\n  hotel_makkah TEXT,\n  updated_at INTEGER\n);\n\nCREATE TABLE IF NOT EXISTS pilgrims (\n  id TEXT PRIMARY KEY,\n  batch_id TEXT NOT NULL,\n  no_urut INTEGER,\n  md TEXT,\n  nama TEXT NOT NULL,\n  paket TEXT,\n  gender TEXT,\n  tempat_lahir TEXT,\n  tgl_lahir TEXT,\n  paspor TEXT,\n  issue_office TEXT,\n  issue_date TEXT,\n  expired TEXT,\n  status_keluarga TEXT,\n  hadir INTEGER DEFAULT 0\n);\n\nCREATE TABLE IF NOT EXISTS baggage_scans (\n  id TEXT PRIMARY KEY,\n  batch_id TEXT NOT NULL,\n  tag_id TEXT NOT NULL,\n  pilgrim_name TEXT,\n  phase TEXT,\n  location TEXT,\n  scanned_at TEXT\n);\n`;
+      triggerBlobFileDownload(new Blob([sql], { type: 'text/sql' }), '0001_integrated_database.sql');
+      showToast('File migrations/0001_integrated_database.sql berhasil diunduh.');
     }
 
     // =========================================================================
-    // 16. MODUL 12: ARSITEKTUR MODUL TERISOLASI
+    // 16. MODUL 12: ARSITEKTUR MODUL & UPGRADE PLUGIN MANAGER
     // =========================================================================
+    let moduleCategoryFilter = 'ALL';
+
     function renderModuleManager() {
       const mods = TanurModules.all();
+      const filteredMods = moduleCategoryFilter === 'ALL' ? mods : mods.filter(m => m.category === moduleCategoryFilter);
+      const customPlugins = appState.customPlugins || [];
+
       return `
         <div class="space-y-4 text-xs">
-          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
-            <h2 class="text-base font-black text-emerald-950">Arsitektur Modul Terisolasi (Plugin Registry)</h2>
-            <p class="text-[11px] text-slate-600 mt-0.5">Setiap modul berjalan terisolasi. Anda dapat mengaktifkan/menonaktifkan fitur tanpa mengganggu modul inti lainnya.</p>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="text-[10px] font-extrabold uppercase text-emerald-700">Modular Plugin Registry • SDK v${APP_BUILD_INFO.version} • Siap Upgrade Tanpa Ganggu Core</div>
+              <h2 class="text-base font-black text-emerald-950">Arsitektur Modul &amp; Upgrade Plugin Manager (${mods.length} Modul Terdaftar)</h2>
+              <p class="text-[11px] text-slate-600 mt-0.5">Kelola urutan menu, aktif/nonaktifkan modul, pasang <strong>Plugin Modul Tambahan</strong> baru, atau ekspor/impor konfigurasi modul saat upgrade sistem.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="openAddCustomPluginModal()" class="px-3.5 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-black shadow-2xs">+ Pasang Plugin / Upgrade Modul</button>
+              <button type="button" onclick="exportModuleManifestJson()" class="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 font-extrabold">⬇ Export Config Modul</button>
+              <label class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-extrabold border border-slate-300 cursor-pointer">
+                📥 Import Config
+                <input type="file" accept=".json" onchange="importModuleManifestJson(event)" class="hidden" />
+              </label>
+            </div>
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-            ${mods.map(m => `
-              <div class="bg-white rounded-2xl border border-slate-200 p-3.5 flex items-center justify-between">
-                <div>
-                  <div class="font-black text-slate-900">${m.label}</div>
-                  <div class="text-[10px] font-mono text-slate-500">ID: ${m.id}</div>
-                </div>
-                <button type="button" onclick="TanurModules.toggle('${m.id}'); renderCurrentTab();" class="px-3 py-1.5 rounded-xl font-extrabold ${m.enabled ? 'bg-emerald-800 text-white' : 'bg-slate-200 text-slate-700'}">
-                  ${m.enabled ? 'Aktif' : 'Nonaktif'}
+
+          <!-- Project Structure & SDK Compatibility Card -->
+          <div class="bg-emerald-950 text-white rounded-2xl border border-emerald-800 p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+            <div class="lg:col-span-7 space-y-1">
+              <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">Arsitektur Terintegrasi Tanur Ops (D1 SQL + KV + Modular UI)</div>
+              <div class="font-black text-sm">Siap Upgrade Fitur Baru via <code>window.TanurOpsSDK</code> &amp; <code>TanurEventBus</code></div>
+              <p class="text-[11px] text-emerald-200 leading-relaxed">Setiap modul baru yang Anda tambahkan otomatis mendapatkan akses baca/tulis ke kloter aktif, sinkronisasi Cloudflare D1/KV terenkripsi AES-256, dan muncul di menu navigasi tanpa memodifikasi kode modul inti.</p>
+            </div>
+            <div class="lg:col-span-5 bg-emerald-900/80 border border-emerald-700 rounded-xl p-2.5 font-mono text-[10.5px] text-emerald-100 space-y-1">
+              <div>• Build: <span class="text-amber-300">${APP_BUILD_INFO.version}</span></div>
+              <div>• Event Hooks: <span class="text-sky-300">${TanurEventBus.events().join(', ') || 'pilgrim:updated, module:toggled'}</span></div>
+              <div>• Struktur Repo: <span class="text-emerald-300">index.html, lib/database.js, migrations/0001_integrated_database.sql</span></div>
+            </div>
+          </div>
+
+          <!-- Category Filter Tabs -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1.5">
+              ${[
+                { id: 'ALL', label: `Semua Modul (${mods.length})` },
+                { id: 'core', label: 'Modul Inti (Core)' },
+                { id: 'operations', label: 'Operasional Lapangan' },
+                { id: 'compliance', label: 'Dokumen & SISKOPATUH' },
+                { id: 'system', label: 'Sistem & Cloud' },
+                { id: 'custom_plugin', label: `Plugin Kustom (${customPlugins.length})` }
+              ].map(tab => `
+                <button type="button" onclick="moduleCategoryFilter='${tab.id}'; renderCurrentTab();" class="px-3 py-1.5 rounded-xl font-extrabold text-[11px] ${moduleCategoryFilter === tab.id ? 'bg-emerald-900 text-amber-300' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">
+                  ${tab.label}
                 </button>
-              </div>
-            `).join('')}
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Module Cards Grid -->
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            ${filteredMods.map(m => {
+              const isCustom = m.category === 'custom_plugin';
+              return `
+                <div class="bg-white rounded-2xl border ${m.enabled ? 'border-slate-200' : 'border-amber-300 bg-amber-50/30'} p-3.5 flex flex-col justify-between gap-3 shadow-2xs">
+                  <div class="space-y-1.5">
+                    <div class="flex items-start justify-between gap-2">
+                      <div class="flex items-center gap-2">
+                        <div class="w-8 h-8 rounded-xl ${m.enabled ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-200 text-slate-500'} flex items-center justify-center shrink-0">
+                          <i data-lucide="${m.icon}" class="w-4 h-4"></i>
+                        </div>
+                        <div>
+                          <div class="font-black text-slate-900 flex items-center gap-1.5">
+                            <span>${m.label}</span>
+                            ${m.core ? '<span class="px-1.5 py-0.2 rounded bg-emerald-900 text-amber-300 text-[9px] font-black">CORE</span>' : ''}
+                            ${isCustom ? '<span class="px-1.5 py-0.2 rounded bg-sky-100 text-sky-900 text-[9px] font-black">PLUGIN</span>' : ''}
+                          </div>
+                          <div class="text-[10px] font-mono text-slate-500">ID: ${m.id} • v${m.version} • Urutan #${m.order}</div>
+                        </div>
+                      </div>
+                      <span class="px-2 py-0.5 rounded-full text-[9.5px] font-black ${m.enabled ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-200 text-slate-600'}">
+                        ${m.enabled ? 'AKTIF' : 'NONAKTIF'}
+                      </span>
+                    </div>
+                    <p class="text-[11px] text-slate-600 leading-relaxed">${m.description || 'Modul operasional terisolasi.'}</p>
+                  </div>
+
+                  <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-1.5">
+                    <div class="flex items-center gap-1">
+                      <button type="button" onclick="TanurModules.moveOrder('${m.id}', -1); renderCurrentTab();" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-[10.5px]" title="Naikkan Urutan Menu">▲</button>
+                      <button type="button" onclick="TanurModules.moveOrder('${m.id}', 1); renderCurrentTab();" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-[10.5px]" title="Turunkan Urutan Menu">▼</button>
+                      ${m.enabled ? `<button type="button" onclick="selectMainTab('${m.id}')" class="px-2.5 py-1 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-900 font-extrabold text-[10.5px]">Buka</button>` : ''}
+                      ${isCustom ? `<button type="button" onclick="openEditCustomPluginModal('${m.id}')" class="px-2 py-1 rounded-lg bg-amber-100 text-amber-950 font-bold text-[10.5px]">✏</button>` : ''}
+                      ${isCustom ? `<button type="button" onclick="deleteCustomPlugin('${m.id}')" class="px-2 py-1 rounded-lg bg-rose-100 text-rose-800 font-bold text-[10.5px]">🗑</button>` : ''}
+                    </div>
+                    ${m.core ? `<span class="text-[10px] font-bold text-slate-400">Modul Wajib</span>` : `
+                      <button type="button" onclick="TanurModules.toggle('${m.id}'); renderCurrentTab();" class="px-3 py-1 rounded-xl font-extrabold text-[11px] ${m.enabled ? 'bg-rose-100 hover:bg-rose-200 text-rose-800' : 'bg-emerald-800 hover:bg-emerald-900 text-white'}">
+                        ${m.enabled ? 'Nonaktifkan' : 'Aktifkan'}
+                      </button>
+                    `}
+                  </div>
+                </div>`;
+            }).join('')}
           </div>
         </div>`;
+    }
+
+    function openAddCustomPluginModal() {
+      const host = document.getElementById('confirm-modal-host');
+      host.innerHTML = `
+        <div class="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-3">
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-lg w-full p-4 space-y-3 text-xs">
+            <div class="flex items-center justify-between border-b pb-2">
+              <h3 class="font-black text-sm text-emerald-950">+ Pasang Modul Tambahan / Upgrade Plugin</h3>
+              <button type="button" onclick="closeConfirmActionModal()" class="px-2 py-1 rounded-lg bg-slate-100 font-bold">✕</button>
+            </div>
+            <p class="text-[11px] text-slate-600">Gunakan fitur ini untuk menambahkan modul operasional baru (misalnya: <em>Keuangan &amp; Tagihan Kloter</em>, <em>Manasik &amp; Jadwal Perjalanan</em>, atau <em>Inventaris Perlengkapan</em>) ke dalam menu navigasi secara instan.</p>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="font-extrabold text-slate-700">ID Modul (Unik)</label>
+                <input id="cp-id" placeholder="contoh: keuangan_kloter" class="w-full border border-slate-300 rounded-xl px-2.5 py-1.5 mt-0.5 font-mono" />
+              </div>
+              <div>
+                <label class="font-extrabold text-slate-700">Ikon Menu (Lucide)</label>
+                <select id="cp-icon" class="w-full border border-slate-300 rounded-xl px-2.5 py-1.5 mt-0.5 font-bold">
+                  <option value="puzzle">puzzle (Plugin)</option>
+                  <option value="wallet">wallet (Keuangan)</option>
+                  <option value="calendar-days">calendar-days (Itinerary)</option>
+                  <option value="package-check">package-check (Perlengkapan)</option>
+                  <option value="stethoscope">stethoscope (Kesehatan / Vaksin)</option>
+                  <option value="bar-chart-3">bar-chart-3 (Laporan)</option>
+                </select>
+              </div>
+              <div class="col-span-2">
+                <label class="font-extrabold text-slate-700">Nama Menu Modul</label>
+                <input id="cp-label" placeholder="Contoh: Itinerary & Jadwal Manasik" class="w-full border border-slate-300 rounded-xl px-2.5 py-1.5 mt-0.5 font-bold" />
+              </div>
+              <div class="col-span-2">
+                <label class="font-extrabold text-slate-700">Deskripsi Singkat Modul</label>
+                <input id="cp-desc" placeholder="Pengelolaan jadwal perjalanan Madinah - Mekkah & bimbingan manasik" class="w-full border border-slate-300 rounded-xl px-2.5 py-1.5 mt-0.5" />
+              </div>
+              <div class="col-span-2">
+                <label class="font-extrabold text-slate-700">Template Tampilan HTML (Mendukung variabel <code>{{BATCH_TITLE}}</code>, <code>{{TOTAL_PAX}}</code>, <code>{{AIRLINE}}</code>)</label>
+                <textarea id="cp-html" rows="5" class="w-full border border-slate-300 rounded-xl px-2.5 py-1.5 mt-0.5 font-mono text-[11px]"><div class="space-y-2">
+  <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 font-bold text-emerald-950">Kloter Aktif: {{BATCH_TITLE}} ({{TOTAL_PAX}} Jamaah • {{AIRLINE}})</div>
+  <p class="text-slate-600">Modul upgrade ini siap dikembangkan lebih lanjut melalui <code>window.TanurOpsSDK</code>.</p>
+</div></textarea>
+              </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-2 border-t">
+              <button type="button" onclick="closeConfirmActionModal()" class="px-3 py-1.5 rounded-xl bg-slate-100 font-bold">Batal</button>
+              <button type="button" onclick="saveCustomPluginFromModal()" class="px-4 py-1.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-black">✓ Pasang Modul Sekarang</button>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function saveCustomPluginFromModal() {
+      const id = (document.getElementById('cp-id')?.value || '').trim();
+      const label = (document.getElementById('cp-label')?.value || '').trim();
+      if (!label) { showToast('Nama menu modul wajib diisi.', 'warn'); return; }
+      const newId = window.TanurOpsSDK.registerCustomPlugin({
+        id: id || label,
+        label,
+        icon: document.getElementById('cp-icon')?.value || 'puzzle',
+        description: (document.getElementById('cp-desc')?.value || '').trim(),
+        htmlTemplate: document.getElementById('cp-html')?.value || ''
+      });
+      closeConfirmActionModal();
+      showToast(`Plugin modul "${label}" (${newId}) berhasil dipasang & aktif di menu!`);
+    }
+
+    function openEditCustomPluginModal(pluginId) {
+      const p = (appState.customPlugins || []).find(x => x.id === pluginId);
+      if (!p) return;
+      openAddCustomPluginModal();
+      document.getElementById('cp-id').value = p.id;
+      document.getElementById('cp-id').readOnly = true;
+      document.getElementById('cp-icon').value = p.icon || 'puzzle';
+      document.getElementById('cp-label').value = p.label || '';
+      document.getElementById('cp-desc').value = p.description || '';
+      document.getElementById('cp-html').value = p.htmlTemplate || '';
+    }
+
+    function deleteCustomPlugin(pluginId) {
+      openConfirmActionModal('Hapus Plugin Modul', `Hapus modul kustom <strong>${pluginId}</strong> dari sistem?`, () => {
+        appState.customPlugins = (appState.customPlugins || []).filter(p => p.id !== pluginId);
+        if (appState.moduleRegistry) delete appState.moduleRegistry[pluginId];
+        if (appState.activeTab === pluginId) appState.activeTab = 'modules';
+        saveState();
+        location.reload();
+      });
+    }
+
+    function exportModuleManifestJson() {
+      const manifest = TanurModules.exportManifest();
+      triggerBlobFileDownload(new Blob([JSON.stringify(manifest, null, 2)], { type: 'application/json' }), 'tanur_modules_manifest.json');
+      showToast('Konfigurasi & urutan modul (tanur_modules_manifest.json) berhasil diekspor.');
+    }
+
+    function importModuleManifestJson(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          TanurModules.applyManifest(parsed);
+          renderCurrentTab();
+          showToast('Konfigurasi modul berhasil diterapkan.');
+        } catch (err) {
+          showToast('File JSON konfigurasi modul tidak valid.', 'error');
+        }
+      };
+      reader.readAsText(file);
     }
 
     // =========================================================================
@@ -4573,18 +5268,19 @@ id = "67ece39bb207460b9892cf7911eb63f4"`;
     // 18. BOOTSTRAP & MAIN RENDER LOOP
     // =========================================================================
     function bootstrapModularSystem() {
-      TanurModules.register({ id: 'manifest', label: 'Manifest', render: renderManifestModule });
-      TanurModules.register({ id: 'grup', label: 'Grup', render: renderGrupBusModule });
-      TanurModules.register({ id: 'roomlist', label: 'Roomlist', render: renderRoomlistModule });
-      TanurModules.register({ id: 'absensi', label: 'Absensi', render: renderAbsensiModule });
-      TanurModules.register({ id: 'barang', label: 'Pendaftaran Barang', render: renderPendaftaranBarangModule });
-      TanurModules.register({ id: 'scanner', label: 'Scan Barcode', render: () => renderScannerModule(false) });
-      TanurModules.register({ id: 'dokumen', label: 'Scan & Review', render: renderDokumenReviewModule });
-      TanurModules.register({ id: 'siskopatuh', label: 'Siskopatuh', render: renderSiskopatuhModule });
-      TanurModules.register({ id: 'folders', label: 'Folder Manage', render: renderFolderManageModule });
-      TanurModules.register({ id: 'users', label: 'Manajemen User', render: renderManajemenUserModule });
-      TanurModules.register({ id: 'cloudflare', label: 'Cloudflare Online', render: renderCloudflareOnlineModule });
-      TanurModules.register({ id: 'modules', label: 'Arsitektur Modul', render: renderModuleManager });
+      TanurModules.register({ id: 'manifest', label: 'Manifest', icon: 'file-spreadsheet', category: 'core', version: '2.4.0', core: true, inTimeline: true, description: 'Master tabel manifest keberangkatan dengan live inline editing, deteksi masa berlaku paspor, dan export Excel/PDF resmi.', render: renderManifestModule });
+      TanurModules.register({ id: 'grup', label: 'Grup', icon: 'bus', category: 'core', version: '2.2.0', inTimeline: true, description: 'Penempatan armada bus & pengelompokan otomatis TL + Family dengan drag-and-drop.', render: renderGrupBusModule });
+      TanurModules.register({ id: 'roomlist', label: 'Roomlist', icon: 'bed-double', category: 'operations', version: '2.1.0', inTimeline: true, description: 'Pengaturan kamar hotel Madinah & Mekkah (Quad/Triple/Double) berbasis drag-and-drop.', render: renderRoomlistModule });
+      TanurModules.register({ id: 'absensi', label: 'Absensi', icon: 'clipboard-check', category: 'operations', version: '2.1.0', inTimeline: true, description: 'Absensi kehadiran keberangkatan & cetak massal stiker QR per kloter atau per grup.', render: renderAbsensiModule });
+      TanurModules.register({ id: 'barang', label: 'Pendaftaran Barang', icon: 'luggage', category: 'operations', version: '2.3.0', inTimeline: true, description: 'Registrasi koper bagasi, barang tambahan per jamaah, dan update info kepulangan tanpa ganti QR.', render: renderPendaftaranBarangModule });
+      TanurModules.register({ id: 'scanner', label: 'Scan Barcode', icon: 'scan-barcode', category: 'operations', version: '2.3.0', inTimeline: true, description: 'Pemindai kamera QR Code real-time di checkpoint bandara/hotel & pelaporan barang hilang.', render: () => renderScannerModule(false) });
+      TanurModules.register({ id: 'dokumen', label: 'Scan & Review', icon: 'file-check-2', category: 'compliance', version: '2.2.0', inTimeline: true, description: 'Upload & pratinjau Paspor Hal. 1 & 2, KTP, KK, serta studio crop Pas Foto 4x6 zoom 600%.', render: renderDokumenReviewModule });
+      TanurModules.register({ id: 'siskopatuh', label: 'Siskopatuh', icon: 'upload-cloud', category: 'compliance', version: '2.1.0', inTimeline: true, description: 'Generator file Excel SISKOPATUH Kemenag RI otomatis dengan pemetaan kolom fleksibel.', render: renderSiskopatuhModule });
+      TanurModules.register({ id: 'folders', label: 'Folder Manage', icon: 'folder-kanban', category: 'compliance', version: '2.1.0', description: 'Manajemen arsip dokumen per kloter yang terhubung langsung dengan Google Drive Storage.', render: renderFolderManageModule });
+      TanurModules.register({ id: 'users', label: 'Manajemen User', icon: 'user-cog', category: 'system', version: '2.4.0', core: true, adminOnly: true, description: 'Pengelolaan akun petugas, SHA-256 hashing, kebijakan brute-force, E2EE, dan audit log login.', render: renderManajemenUserModule });
+      TanurModules.register({ id: 'cloudflare', label: 'Cloudflare Online', icon: 'cloud-upload', category: 'system', version: '2.4.0', core: true, adminOnly: true, description: 'Sinkronisasi database D1 SQL + KV terenkripsi AES-256, Bearer Token, dan backup .tanur.enc.', render: renderCloudflareOnlineModule });
+      TanurModules.register({ id: 'modules', label: 'Arsitektur Modul', icon: 'blocks', category: 'system', version: '2.4.0', core: true, adminOnly: true, description: 'Pusat kontrol modul terisolasi, pengaturan urutan menu, dan pemasangan plugin upgrade baru.', render: renderModuleManager });
+      applySavedModuleRegistryState();
     }
 
     function renderCurrentTab() {
@@ -4622,14 +5318,15 @@ id = "67ece39bb207460b9892cf7911eb63f4"`;
     }
 
     window.onload = async function () {
-      bootstrapModularSystem();
       await hydrateEncryptedStateFromStorage();
+      bootstrapModularSystem();
       const isHostedWeb = /^https?:/.test(window.location.protocol) && !['localhost', '127.0.0.1'].includes(window.location.hostname);
       if (isHostedWeb && !appState.cloudflare?.enabled) {
         appState.cloudflare = {
           ...(appState.cloudflare || {}),
           enabled: true,
           mode: 'pages_same_origin',
+          backendType: 'd1_kv_hybrid',
           workerUrl: PRODUCTION_DEPLOY_URL,
           roomId: appState.cloudflare?.roomId || 'tanur-pusat-2026',
           autoSync: true,

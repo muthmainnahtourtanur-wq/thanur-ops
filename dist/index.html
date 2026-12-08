@@ -1,831 +1,17 @@
 <!DOCTYPE html>
-<html lang="id"><head><script data-bard-client-injected="true">(function(firebaseConfig, initialAuthToken, appId) {
-        window.__firebase_config = firebaseConfig;
-        window.__initial_auth_token = initialAuthToken;
-        window.__app_id = appId;
-            })("\n{\n  \"apiKey\": \"AIzaSyCqyCcs2R2e7AegGjvFAwG98wlamtbHvZY\",\n  \"authDomain\": \"bard-frontend.firebaseapp.com\",\n  \"projectId\": \"bard-frontend\",\n  \"storageBucket\": \"bard-frontend.firebasestorage.app\",\n  \"messagingSenderId\": \"175205271074\",\n  \"appId\": \"1:175205271074:web:2b7bd4d34d33bf38e6ec7b\"\n}\n","eyJhbGciOiJSUzI1NiIsImtpZCI6ImU1MzJlZTE3NDhmMzVlYzA5NDhjNzI4ODgzMWYwYjZmZTU3OThhZWIiLCJ0eXAiOiJKV1QifQ.eyJzdWIiOiJmaXJlYmFzZS1hZG1pbnNkay1mYnN2Y0BiYXJkLWZyb250ZW5kLmlhbS5nc2VydmljZWFjY291bnQuY29tIiwiYXVkIjoiaHR0cHM6Ly9pZGVudGl0eXRvb2xraXQuZ29vZ2xlYXBpcy5jb20vZ29vZ2xlLmlkZW50aXR5LmlkZW50aXR5dG9vbGtpdC52MS5JZGVudGl0eVRvb2xraXQiLCJ1aWQiOiIwMDk5NDcyNTQ0NzE3NDkxMDUxNCIsImlzcyI6ImZpcmViYXNlLWFkbWluc2RrLWZic3ZjQGJhcmQtZnJvbnRlbmQuaWFtLmdzZXJ2aWNlYWNjb3VudC5jb20iLCJjbGFpbXMiOnsiYXBwSWQiOiJjX2RkZDcxOTlhOGZiMGVlYWVfdGFudXJfbWFuaWZlc3Rfb3BzLmh0bWwtNzk3In0sImV4cCI6MTc5NjczOTEyOCwiaWF0IjoxNzk2NzM1NTI4LCJhbGciOiJSUzI1NiJ9.DaWKEASc0f8joAMRdBjb_aUKJGERjxGFT8K8m98IOjRBNdE1VXtqNtmLoH9ZuWPL324kwxDaM4V5al6sMU555ArLrZrDHFEKI6J6tt4uC8nAlY4A4y2frC3Da1xp0poaBlLKOBz0X6uUy5USbpuNH0l3NG_OiAG5pcc0RfloXKulRD7JUMfTtW_ASOlZrzZ6e4X8xg8EWQVjbPORzLrzSdr4up9bzvSMNAsu9h730qi9bQUxlQXIPHdCLIAtXJsEqohSR_7Wvn2YStJct39wE2YgYImAAiFtziVFjPesKJ6jHTQLJ2oRU7AthoHURYi82q8qSg46TGa1EAS3_LGdow","c_ddd7199a8fb0eeae_tanur_manifest_ops.html-797")</script><script data-bard-client-injected="true">
-  document.addEventListener('input', (event) => {
-    if (event.target && (event.target.isContentEditable || event.target.hasAttribute('contenteditable'))) {
-      const clonedDoc = document.cloneNode(true);
-      const injectedScripts = clonedDoc.querySelectorAll('[data-bard-client-injected="true"]');
-      injectedScripts.forEach(el => el.remove());
-      window.parent.postMessage({
-        type: 'inlineEdit',
-        html: '<!DOCTYPE html>\n' + clonedDoc.documentElement.outerHTML
-      }, '*');
-    }
-  });
-</script><script data-bard-client-injected="true">(function(){'use strict';window.addEventListener("message",a=>{a.data&&a.data.type==="SUPPLEMENTAL_DATA_UPDATE"&&window.dispatchEvent(new CustomEvent("supplementaldataupdate",{detail:a.data.data}))});}).call(this);
-</script><script data-bard-client-injected="true">(function() {
-  const SCROLL_KEYS = new Set([
-    'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
-    ' ', 'Spacebar', 'PageUp', 'PageDown', 'Home', 'End',
-  ]);
-  const HORIZONTAL_KEYS = new Set(['ArrowLeft', 'ArrowRight']);
-
-  function isTextEntryTarget(target) {
-    if (!target) return false;
-    const tagName = target.tagName;
-    return tagName === 'INPUT' || tagName === 'TEXTAREA' ||
-        tagName === 'SELECT' || target.isContentEditable === true;
-  }
-
-  // An element absorbs the key only if it both overflows on the axis being
-  // scrolled and is configured to scroll on that axis. The cheap dimension
-  // test runs first because getComputedStyle forces a style recalc, and this
-  // runs on every keypress. Each axis is read from its own longhand: the
-  // 'overflow' shorthand serializes as two values when the axes differ, which
-  // is the common 'overflow-x: hidden; overflow-y: auto' pane.
-  function canScroll(node, horizontal) {
-    const overflows = horizontal ? node.scrollWidth > node.clientWidth
-                                 : node.scrollHeight > node.clientHeight;
-    if (!overflows) return false;
-    const style = window.getComputedStyle(node);
-    const overflow = horizontal ? style.overflowX : style.overflowY;
-    return overflow === 'auto' || overflow === 'scroll';
-  }
-
-  // Walks up from the event target so nested scrollers keep their behavior.
-  // <body> is included because pages that pin the root height make it the
-  // scroll container.
-  function hasScrollableAncestor(target, horizontal) {
-    let node = target;
-    while (node && node !== document.documentElement) {
-      if (canScroll(node, horizontal)) return true;
-      node = node.parentElement;
-    }
-    return false;
-  }
-
-  function rootCanScroll(horizontal) {
-    const scroller = document.scrollingElement || document.documentElement;
-    if (!scroller) return false;
-    // Tolerate a pixel of rounding so subpixel layouts do not look scrollable.
-    return horizontal ? scroller.scrollWidth > window.innerWidth + 1
-                      : scroller.scrollHeight > window.innerHeight + 1;
-  }
-
-  window.addEventListener('keydown', function(event) {
-    if (!SCROLL_KEYS.has(event.key)) return;
-    if (event.defaultPrevented) return;
-    // Alt and Meta turn arrows into browser history navigation, and Ctrl is
-    // reserved for shortcuts, so none of them are scroll intent.
-    if (event.altKey || event.metaKey || event.ctrlKey) return;
-
-    const target = event.target;
-    if (isTextEntryTarget(target)) return;
-
-    // Anything that can still absorb the scroll gets to keep it.
-    const horizontal = HORIZONTAL_KEYS.has(event.key);
-    if (rootCanScroll(horizontal)) return;
-    if (hasScrollableAncestor(target, horizontal)) return;
-
-    event.preventDefault();
-  }, {capture: true, passive: false});
-})();</script><script data-bard-client-injected="true">(function() {
-  // Ensure this script is executed only once
-  if (window.firebaseAuthBridgeScriptLoaded) {
-    return;
-  }
-  window.firebaseAuthBridgeScriptLoaded = true;
-
-  let nextTokenPromiseId = 0;
-
-  // Stores { resolve, reject } for ongoing token requests
-  const pendingTokenPromises = {};
-
-  // Listen for messages from the Host Application
-  window.addEventListener('message', function(event) {
-
-    const messageData = event.data;
-
-  if (messageData && messageData.type === 'RESOLVE_NEW_FIREBASE_TOKEN') {
-      const { success, token, error, promiseId } = messageData ?? {};
-      if (pendingTokenPromises[promiseId]) {
-        if (success) {
-          pendingTokenPromises[promiseId].resolve(token);
-        } else {
-          pendingTokenPromises[promiseId].reject(new Error(error || 'Token refresh failed from host.'));
-        }
-        delete pendingTokenPromises[promiseId];
-      }
-    }
-  });
-
-  // Expose a function for the Generated App to request a new Firebase token
-  window.requestNewFirebaseToken = function() {
-    const currentPromiseId = nextTokenPromiseId++;
-    const promise = new Promise((resolve, reject) => {
-      pendingTokenPromises[currentPromiseId] = { resolve, reject };
-    });
-    if (window.parent && window.parent !== window) {
-      window.parent.postMessage({
-        type: 'REQUEST_NEW_FIREBASE_TOKEN',
-        promiseId: currentPromiseId
-      }, '*');
-    } else {
-      pendingTokenPromises[currentPromiseId].reject(new Error('No parent window to request token from.'));
-      delete pendingTokenPromises[currentPromiseId];
-    }
-    return promise;
-  };
-})();</script><script data-bard-client-injected="true">
-let realOriginalGetUserMedia = null;
-if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-  realOriginalGetUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
-}
-
-(function() {
-  if (navigator.mediaDevices && navigator.mediaDevices.__proto__) {
-    try {
-      Object.defineProperty(navigator.mediaDevices.__proto__, 'getUserMedia', {
-        get: function() {
-          return undefined; // Or throw an error
-        },
-        configurable: false
-      });
-    } catch (error) {
-      console.error("Error defining prototype getter:", error);
-    }
-  }
-})();
-
-(function() {
-  const pendingMediaResolvers = {};
-  let nextMediaPromiseId = 0;
-
-  function requestMediaPermissions(constraints) {
-    const mediaPromiseId = nextMediaPromiseId++;
-    const promise = new Promise((resolve, reject) => {
-      pendingMediaResolvers[mediaPromiseId] = (granted) => {
-        delete pendingMediaResolvers[mediaPromiseId];
-        resolve(granted);
-      };
-    });
-
-    window.parent.postMessage({
-      type: 'requestMediaPermission',
-      constraints: constraints,
-      promiseId: mediaPromiseId,
-    }, '*');
-
-    return promise;
-  }
-
-  let originalGetUserMedia = realOriginalGetUserMedia;
-
-  function interceptGetUserMedia() {
-    if (navigator.mediaDevices) {
-      Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
-        value: function(constraints) {
-          return requestMediaPermissions(constraints).then((granted) => {
-            if (granted) {
-              if (originalGetUserMedia) {
-                return originalGetUserMedia(constraints);
-              } else {
-                throw new Error("Original getUserMedia not available.");
-              }
-            } else {
-              throw new DOMException('Permission denied', 'NotAllowedError');
-            }
-          });
-        },
-        writable: false,
-        configurable: false
-      });
-    }
-  }
-
-  interceptGetUserMedia();
-
-  const observer = new MutationObserver(function(mutationsList, observer) {
-    for (const mutation of mutationsList) {
-      if (mutation.type === 'reconfigured' && mutation.name === 'getUserMedia' && mutation.object === navigator.mediaDevices) {
-        interceptGetUserMedia();
-      } else if (mutation.type === 'attributes' && mutation.attributeName === 'getUserMedia' && mutation.target === navigator.mediaDevices) {
-        interceptGetUserMedia();
-      } else if (mutation.type === 'childList' && mutation.addedNodes) {
-        mutation.addedNodes.forEach(node => {
-          if (node === navigator.mediaDevices) {
-            interceptGetUserMedia();
-          }
-        });
-      }
-    }
-  });
-
-  function interceptSpeechRecognition() {
-    if (!window.SpeechRecognition && !window.webkitSpeechRecognition) {
-      return;
-    }
-
-    const OriginalSpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-
-    const SpeechRecognitionWrapper = function(...args) {
-      const recognizer = new OriginalSpeechRecognition(...args);
-      const originalStart = recognizer.start.bind(recognizer);
-
-      recognizer.start = function() {
-        requestMediaPermissions({ audio: true }).then(granted => {
-          if (granted) {
-            originalStart();
-          } else {
-            const errorEvent = new SpeechRecognitionErrorEvent('error');
-            errorEvent.error = 'not-allowed'; // This is the standard error for permission denial.
-            recognizer.dispatchEvent(errorEvent);
-          }
-        });
-      };
-
-      return recognizer;
-    };
-
-    SpeechRecognitionWrapper.prototype = OriginalSpeechRecognition.prototype;
-    SpeechRecognitionWrapper.prototype.constructor = SpeechRecognitionWrapper;
-
-    if (window.SpeechRecognition) {
-      window.SpeechRecognition = SpeechRecognitionWrapper;
-    }
-    if (window.webkitSpeechRecognition) {
-      window.webkitSpeechRecognition = SpeechRecognitionWrapper;
-    }
-  }
-
-  interceptSpeechRecognition();
-
-  window.addEventListener('message', function(event) {
-    if (event.data) {
-      if (event.data.type === 'resolveMediaPermission') {
-        const { promiseId, granted } = event.data;
-        if (pendingMediaResolvers[promiseId]) {
-          pendingMediaResolvers[promiseId](granted);
-        }
-      }
-    }
-  });
-
-})();</script><script ws-interception-config="{&quot;parentOrigin&quot;:&quot;https://gemini.google.com&quot;,&quot;proxiedDomains&quot;:[]}" data-bard-client-injected="true">(function(){'use strict';var u=typeof Object.defineProperties=="function"?Object.defineProperty:function(b,d,e){if(b==Array.prototype||b==Object.prototype)return b;b[d]=e.value;return b};function v(b){b=["object"==typeof globalThis&&globalThis,b,"object"==typeof window&&window,"object"==typeof self&&self,"object"==typeof global&&global];for(var d=0;d<b.length;++d){var e=b[d];if(e&&e.Math==Math)return e}throw Error("Cannot find global object");}var w=v(this);
-function y(b,d){if(d)a:{var e=w;b=b.split(".");for(var h=0;h<b.length-1;h++){var k=b[h];if(!(k in e))break a;e=e[k]}b=b[b.length-1];h=e[b];d=d(h);d!=h&&d!=null&&u(e,b,{configurable:!0,writable:!0,value:d})}}function z(b){function d(h){return b.next(h)}function e(h){return b.throw(h)}return new Promise(function(h,k){function m(n){n.done?h(n.value):Promise.resolve(n.value).then(d,e).then(m,k)}m(b.next())})}y("globalThis",function(b){return b||w});/*
-
- Copyright The Closure Library Authors.
- SPDX-License-Identifier: Apache-2.0
-*/
-function A(b,d){function e(){}e.prototype=d.prototype;b.i=d.prototype;b.prototype=new e;b.prototype.constructor=b;b.h=function(h,k,m){for(var n=Array(arguments.length-2),p=2;p<arguments.length;p++)n[p-2]=arguments[p];return d.prototype[k].apply(h,n)}};function B(b,d,e="*"){function h(a){if(typeof a==="string")return F.encode(a).buffer;if(a instanceof ArrayBuffer)return a.slice(0);if(ArrayBuffer.isView(a))return a.buffer.slice(a.byteOffset,a.byteOffset+a.byteLength);throw Error("Invalid data type");}function k(a){a=h(a);var f={type:"send",data:new Uint8Array(a)},g;(g=r)==null||g.postMessage(f,[a])}function m(){if(!r)throw Error("Data port not captured yet.");r.onmessage=a=>{if(a.data.type==="message"){a=new MessageEvent("message",{data:G.decode(a.data.data)});
-let f;(f=c.onmessage)==null||f.call(c,a);c.dispatchEvent(a)}}}function n(){if(!t)throw Error("Control port not captured yet.");t.onmessage=a=>{switch(a.data.type){case "open":l=1;var f=new Event("open"),g;(g=c.onopen)==null||g.call(c,f);c.dispatchEvent(f);q.forEach(H=>{k(H)});q=[];break;case "close":g=a.data;l=3;g=new CloseEvent("close",{code:g.code,reason:g.reason,wasClean:g.wasClean});(f=c.onclose)==null||f.call(c,g);c.dispatchEvent(g);break;case "error":l=3;f=new Event("error");let x;(x=c.onerror)==
-null||x.call(c,f);c.dispatchEvent(f)}}}function p(a){return z(function*(){var f=new MessageChannel;t=f.port1;var g=new MessageChannel;r=g.port1;n();m();window.parent.postMessage({type:"websocket_open",portOrdering:["control","data"],url:b,protocols:a||[],connectionId:I},e,[f.port2,g.port2])}())}var c=Reflect.construct(EventTarget,[],new.target);c.CONNECTING=0;c.OPEN=1;c.CLOSING=2;c.CLOSED=3;c.url=b;c.binaryType="arraybuffer";c.protocol="";c.extensions="";var l=0,t=null,r=null,q=[],F=new TextEncoder,
-G=new TextDecoder;c.onopen=null;c.onmessage=null;c.onclose=null;c.onerror=null;Object.defineProperty(c,"readyState",{get:()=>l,enumerable:!0,configurable:!0});Object.defineProperty(c,"bufferedAmount",{get:()=>{var a=0;q.forEach(f=>{a+=typeof f==="string"?f.length:f.byteLength});return a},enumerable:!0,configurable:!0});var I=function(){var a;return((a=globalThis.crypto)==null?0:a.randomUUID)?globalThis.crypto.randomUUID():"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,f=>{var g=Math.random()*
-16|0;return(f==="x"?g:g&3|8).toString(16)})}();c.send=a=>{if(l===1)a instanceof Blob?a.arrayBuffer().then(f=>{k(f)}):k(a);else if(l===0)if(typeof a==="string")q.push(a);else if(a instanceof ArrayBuffer||ArrayBuffer.isView(a))q.push(h(a));else throw Error("Sending Blob is not supported before the connection is open.");else console.debug("WebSocket send called in CLOSING or CLOSED state; ignored.")};c.close=(a=1E3,f="")=>{if(l!==2&&l!==3){l=2;a={type:"close",code:a,reason:f,wasClean:a===1E3};var g;
-(g=t)==null||g.postMessage(a)}};Promise.resolve().then(()=>p(d));return c}A(B,EventTarget);var C=document.currentScript,D=C==null?void 0:C.getAttribute("ws-interception-config");if(!D)throw Error("WebSocket Interceptor: Missing ws-interception-config attribute in the script tag.");var E=JSON.parse(D);if(!E.parentOrigin||typeof E.parentOrigin!=="string")throw Error("WebSocket Interceptor: Invalid parentOrigin in ws-interception-config");
-(function(b){var d=Object.getOwnPropertyDescriptor(window,"WebSocket");if(!d||d.writable||d.configurable)d=Object.assign(function(e,h){try{let k=(new URL(e)).hostname;if(b.proxiedDomains.some(m=>k===m||k.endsWith(`.${m}`)))return new B(e,h,b.parentOrigin)}catch(k){throw window.parent.postMessage({type:"websocket_blocked",url:e,reason:"blocked_invalid_url"},b.parentOrigin),new DOMException(`WebSocket connection to '${e}' is not allowed in Canvas.`,"SecurityError");}window.parent.postMessage({type:"websocket_blocked",
-url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMException(`WebSocket connection to '${e}' is not allowed in Canvas.`,"SecurityError");},{CONNECTING:0,OPEN:1,CLOSING:2,CLOSED:3}),Object.defineProperty(window,"WebSocket",{value:d,writable:!1,configurable:!1})})({proxiedDomains:E.proxiedDomains||[],parentOrigin:E.parentOrigin});}).call(this);
-</script><script data-bard-client-injected="true">((function(modelInformation) {
-  const originalFetch = window.fetch;
-  // TODO: b/421908508 - Move these out of the script and match all generative AI model calls.
-  let googleLlmBaseApiUrls = [
-    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.textModelName + ':streamGenerateContent',
-    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.textModelName + ':generateContent',
-    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.imageModelName + ':predict',
-    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.imageModelName + ':predictLongRunning',
-    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.imageEditModelName + ':generateContent',
-    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.imageTransformModelName + ':generateContent',
-    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.videoModelName + ':predict',
-    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.videoModelName + ':predictLongRunning',
-    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.ttsModelName + ':generateContent',
-  ];
-  modelInformation.deprecatedTextModelNames.forEach((modelName) => {
-    googleLlmBaseApiUrls.push(
-      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':streamGenerateContent',
-      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':generateContent',
-    );
-  });
-  modelInformation.deprecatedImageModelNames.forEach((modelName) => {
-    googleLlmBaseApiUrls.push(
-      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':predict',
-      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':predictLongRunning',
-      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':generateContent',
-      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':streamGenerateContent',
-    );
-  });
-  modelInformation.deprecatedGenerateImageModelNames.forEach((modelName) => {
-    googleLlmBaseApiUrls.push(
-      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':generateContent',
-      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':streamGenerateContent',
-    );
-  });
-  modelInformation.deprecatedImageTransformModelNames.forEach((modelName) => {
-    googleLlmBaseApiUrls.push(
-      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':generateContent',
-      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':streamGenerateContent',
-    );
-  });
-
-  const pendingFetchResolvers = {};
-  let nextPromiseId = 0;
-
-  function handleStringInput(input, optionsArgument) {
-    const actualUrl = input;
-    const fetchCallArgs = [actualUrl, optionsArgument];
-    const effectiveOptions = optionsArgument || {};
-    const bodyForApiKeyCheck = effectiveOptions.body;
-    const bodyForPostMessage = effectiveOptions.body;
-    return { actualUrl, fetchCallArgs, effectiveOptions, bodyForApiKeyCheck, bodyForPostMessage };
-  }
-
-  function handleRequestInput(input, optionsArgument) {
-    const actualUrl = input.url;
-    const fetchCallArgs = [input, optionsArgument];
-    const effectiveOptions = { method: input.method, headers: new Headers(input.headers) };
-    let bodyForApiKeyCheck;
-    let bodyForPostMessage;
-
-    if (optionsArgument) {
-      if (optionsArgument.method) effectiveOptions.method = optionsArgument.method;
-      if (optionsArgument.headers) effectiveOptions.headers = new Headers(optionsArgument.headers);
-      if ('body' in optionsArgument) {
-        bodyForApiKeyCheck = optionsArgument.body;
-        bodyForPostMessage = optionsArgument.body;
-      } else {
-        bodyForApiKeyCheck = undefined;
-        bodyForPostMessage = input.body;
-      }
-    } else {
-      bodyForApiKeyCheck = undefined;
-      bodyForPostMessage = input.body;
-    }
-    return { actualUrl, fetchCallArgs, effectiveOptions, bodyForApiKeyCheck, bodyForPostMessage };
-  }
-
-  window.fetch = function(input, optionsArgument) {
-    let actualUrl;
-    let fetchCallArgs;
-    let effectiveOptions = {};
-    let bodyForApiKeyCheck;
-    let bodyForPostMessage;
-
-    if (typeof input === 'string') {
-      ({actualUrl, fetchCallArgs, effectiveOptions, bodyForApiKeyCheck, bodyForPostMessage} = handleStringInput(input, optionsArgument));
-    } else if (input instanceof Request) {
-      ({actualUrl, fetchCallArgs, effectiveOptions, bodyForApiKeyCheck, bodyForPostMessage} = handleRequestInput(input, optionsArgument));
-    } else {
-      return originalFetch.apply(window, [input, optionsArgument]);
-    }
-
-    effectiveOptions.method = effectiveOptions.method || 'GET';
-    if (!effectiveOptions.headers) {
-      effectiveOptions.headers = new Headers();
-    }
-
-
-    if (typeof actualUrl === 'string' && googleLlmBaseApiUrls.some((url) => actualUrl.startsWith(url))) {
-      let apiKeyIsNull = true;
-
-      const regex = new RegExp("models/([^:]+)");
-      const modelNameMatch = actualUrl.match(regex);
-      const modelName = modelNameMatch ? modelNameMatch[1] : 'unspecified';
-
-
-      try {
-        const urlObject = new URL(actualUrl);  // Use URL object for robust parsing
-        const apiKeyParam = urlObject.searchParams.get('key');
-        if (apiKeyParam) {
-          apiKeyIsNull = false;
-        }
-      } catch (e) {
-        // Continue checks even if URL parsing fails
-      }
-
-      if (apiKeyIsNull && effectiveOptions.headers) {
-        const h = new Headers(effectiveOptions.headers);
-        const apiKeyHeaderValue = h.get('X-API-Key') || h.get('x-api-key');
-        if (apiKeyHeaderValue) {
-          apiKeyIsNull = false;
-          return originalFetch.apply(window, fetchCallArgs);
-        }
-      }
-
-      if (apiKeyIsNull && effectiveOptions.method && ['POST', 'PUT', 'PATCH'].includes(effectiveOptions.method.toUpperCase()) && typeof bodyForApiKeyCheck === 'string') {
-        try {
-          const bodyData = JSON.parse(bodyForApiKeyCheck);
-          if (bodyData && bodyData.apiKey) {
-            apiKeyIsNull = false;
-            return originalFetch.apply(window, fetchCallArgs);
-          }
-        } catch (e) {
-          // Ignore JSON parsing errors
-        }
-      }
-
-      if(apiKeyIsNull) {
-        const promiseId = nextPromiseId++;
-        const promise = new Promise((resolve) => {
-          pendingFetchResolvers[promiseId] = (resolvedResponse) => {
-            delete pendingFetchResolvers[promiseId];
-            resolve(resolvedResponse);
-          };
-        });
-
-        let serializedBodyForPostMessage;
-        if (typeof bodyForPostMessage === 'string' || bodyForPostMessage == null) {
-            serializedBodyForPostMessage = bodyForPostMessage;
-        } else if (bodyForPostMessage instanceof ReadableStream) {
-            serializedBodyForPostMessage = null;
-        } else {
-            try {
-                serializedBodyForPostMessage = JSON.stringify(bodyForPostMessage);
-            } catch (e) {
-                serializedBodyForPostMessage = null;
-            }
-        }
-
-        const messageOptions = {
-            method: effectiveOptions.method,
-            headers: Object.fromEntries(new Headers(effectiveOptions.headers).entries()),
-            body: serializedBodyForPostMessage
-        };
-
-        window.parent.postMessage({
-          type: 'requestFetch',
-          url: actualUrl,
-          modelName: modelName,
-          options: messageOptions,
-          promiseId: promiseId,
-        }, '*');
-
-        return promise;
-      }
-      return originalFetch.apply(window, fetchCallArgs);
-    }
-    return originalFetch.apply(window, fetchCallArgs);
-  };
-
-  window.addEventListener('message', function(event) {
-    if (event.data && event.data.type === 'resolveFetch') {
-      const { promiseId, response } = event.data;
-      if (pendingFetchResolvers[promiseId]) {
-        try {
-          const reconstructedResponse = new Response(response.body, {
-            status: response.status,
-            statusText: response.statusText,
-            headers: new Headers(response.headers),
-          });
-          pendingFetchResolvers[promiseId](reconstructedResponse);
-        } catch (error) {
-          pendingFetchResolvers[promiseId](new Response(null, { status: 500, statusText: "Interceptor Response Reconstruction Error" }));
-        }
-      }
-    }
-  });
-
-}))({"textModelName":"gemini-3-flash-preview","imageModelName":"imagen-4.0-generate-001","imageEditModelName":"gemini-3.1-flash-image","imageTransformModelName":"gemini-3-pro-image","videoModelName":"veo-2.0-generate-001","ttsModelName":"gemini-2.5-flash-preview-tts","deprecatedTextModelNames":["gemini-2.0-flash","gemini-2.5-flash","gemini-2.5-flash-preview-04-17","gemini-2.5-flash-preview-05-20","gemini-2.5-flash-preview-09-2025"],"deprecatedImageModelNames":["imagen-3.0-generate-001","imagen-3.0-generate-002"],"deprecatedGenerateImageModelNames":["gemini-2.5-flash-image-preview","gemini-2.5-flash-image","gemini-3.1-flash-image-preview"],"deprecatedImageTransformModelNames":["gemini-3-pro-image-preview-11-2025"]})</script><script data-bard-client-injected="true">(function() {
-  const OVERLAY_SELECTOR =
-    'dialog[open], [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [role="combobox"]';
-
-  function isVisibleOverlay(element) {
-    if (element.closest('[hidden], [aria-hidden="true"], [inert]')) {
-      return false;
-    }
-    if (window.getComputedStyle(element).visibility === 'hidden') {
-      return false;
-    }
-    for (let cur = element; cur; cur = cur.parentElement) {
-      if (window.getComputedStyle(cur).display === 'none') {
-        return false;
-      }
-    }
-    return true;
-  }
-
-  function hasOpenOverlay() {
-    const candidates = document.querySelectorAll(OVERLAY_SELECTOR);
-    for (let i = 0; i < candidates.length; i++) {
-      if (isVisibleOverlay(candidates[i])) {
-        return true;
-      }
-    }
-    try {
-      if (document.querySelector('[popover]:popover-open')) {
-        return true;
-      }
-    } catch (e) {
-      // Ignore engines that do not support :popover-open.
-    }
-    return false;
-  }
-
-  function isNonEmptySearchInput(target) {
-    return (
-      Boolean(target) &&
-      target.tagName === 'INPUT' &&
-      typeof target.type === 'string' &&
-      target.type.toLowerCase() === 'search' &&
-      typeof target.value === 'string' &&
-      target.value.length > 0
-    );
-  }
-
-  function shouldIgnoreEscape(event) {
-    return (
-      event.key !== 'Escape' ||
-      event.altKey ||
-      event.ctrlKey ||
-      event.metaKey ||
-      event.shiftKey ||
-      event.isComposing ||
-      event.repeat ||
-      event.keyCode === 229 ||
-      isNonEmptySearchInput(event.target)
-    );
-  }
-
-  let shouldIgnoreCaptureState = false;
-
-  window.addEventListener(
-    'keydown',
-    function(event) {
-      if (event.key === 'Escape') {
-        shouldIgnoreCaptureState =
-          hasOpenOverlay() || isNonEmptySearchInput(event.target);
-      }
-    },
-    {capture: true},
-  );
-
-  window.addEventListener('keydown', function(event) {
-    if (
-      shouldIgnoreEscape(event) ||
-      event.defaultPrevented ||
-      shouldIgnoreCaptureState
-    ) {
-      return;
-    }
-    const wasBlockedOnCapture = shouldIgnoreCaptureState;
-    queueMicrotask(function() {
-      if (event.defaultPrevented || wasBlockedOnCapture) {
-        return;
-      }
-      if (window.parent && window.parent !== window) {
-        window.parent.postMessage({'type': 'escapeKey'}, '*');
-      }
-    });
-  });
-})();</script><script data-bard-client-injected="true">(function() {
-  function normalizeSlug(str) {
-    try {
-      return str
-        .trim()
-        .toLowerCase()
-        .replace(/[^p{L}p{N}s_-]/gu, '')
-        .replace(/s+/g, '-');
-    } catch (e) {
-      return str
-        .trim()
-        .toLowerCase()
-        .replace(/[^a-z0-9s_-]/g, '')
-        .replace(/s+/g, '-');
-    }
-  }
-
-  function findTargetElement(hash) {
-    if (!hash || hash === '#') {
-      return null;
-    }
-    const rawId = hash.startsWith('#') ? hash.slice(1) : hash;
-    let decodedId = rawId;
-    try {
-      decodedId = decodeURIComponent(rawId);
-    } catch (e) {
-      // Ignore URI malformed errors.
-    }
-
-    // 1. Direct ID match (raw and decoded).
-    let target = document.getElementById(rawId) || document.getElementById(decodedId);
-    if (target) {
-      return target;
-    }
-
-    // 2. Name attribute match (<a name="...">).
-    try {
-      if (typeof CSS !== 'undefined' && CSS.escape) {
-        target =
-          document.querySelector('[name="' + CSS.escape(rawId) + '"]') ||
-          document.querySelector('[name="' + CSS.escape(decodedId) + '"]');
-      } else {
-        const namedElements = document.getElementsByName(rawId);
-        if (namedElements && namedElements.length > 0) {
-          return namedElements[0];
-        }
-      }
-    } catch (e) {
-      // Ignore querySelector syntax errors.
-    }
-    if (target) {
-      return target;
-    }
-
-    // 3. Match heading text by slug (for Markdown TOCs where headings lack explicit IDs).
-    const targetSlug = normalizeSlug(decodedId);
-    if (targetSlug) {
-      for (const heading of document.querySelectorAll('h1, h2, h3, h4, h5, h6')) {
-        if (normalizeSlug(heading.textContent || '') === targetSlug) {
-          return heading;
-        }
-      }
-    }
-
-    return null;
-  }
-
-  document.addEventListener('click', function(event) {
-    const target = event.target;
-    const anchor = target && typeof target.closest === 'function' ? target.closest('a') : null;
-    if (!anchor) {
-      return;
-    }
-
-    const href = anchor.getAttribute('href');
-    if (
-      !href ||
-      href.trim().toLowerCase().startsWith('javascript:') ||
-      anchor.hasAttribute('download')
-    ) {
-      return;
-    }
-
-    // Check if the link is an in-page hash / anchor link.
-    if (href.startsWith('#')) {
-      event.preventDefault();
-      const targetElement = findTargetElement(href);
-      if (targetElement) {
-        targetElement.scrollIntoView({behavior: 'smooth', block: 'start'});
-      }
-      return;
-    }
-
-    // Check if the URL has the same origin/pathname but with a hash.
-    try {
-      const url = new URL(anchor.href, window.location.href);
-      if (
-        url.hash &&
-        url.origin === window.location.origin &&
-        url.pathname === window.location.pathname
-      ) {
-        event.preventDefault();
-        const targetElement = findTargetElement(url.hash);
-        if (targetElement) {
-          targetElement.scrollIntoView({behavior: 'smooth', block: 'start'});
-        }
-        return;
-      }
-    } catch (e) {
-      // Fall through if URL parsing fails.
-    }
-
-    // For all external or full navigation links, prevent iframe-level navigation
-    // (which breaks in AGSA WebView or sandboxed iframes) and ensure they open
-    // safely in a new tab/window.
-    if (anchor.target !== '_blank') {
-      event.preventDefault();
-      window.open(anchor.href, '_blank', 'noopener,noreferrer');
-    }
-  }, {capture: true});
-})();</script><script data-bard-client-injected="true">(function(){'use strict';function a(){window.parent.postMessage({type:"interaction"},"*")}window.addEventListener("click",a,{capture:!0,passive:!0});window.addEventListener("touchstart",a,{capture:!0,passive:!0});window.addEventListener("keydown",a,{capture:!0,passive:!0});}).call(this);
-</script><script data-bard-client-injected="true">(function() {
-  const originalConsoleLog = console.log;
-  const originalConsoleError = console.error;
-
-    /**
-   * Normalizes an error event or a promise rejection reason into a structured error object.
-   * @param {*} errorEventOrReason The error object or reason.
-   * @return {object} Structured error data { message, name, stack }.
-   */
-  function getErrorObject(errorEventOrReason) {
-    if (errorEventOrReason instanceof Error) {
-      return {
-        message: errorEventOrReason.message,
-        name: errorEventOrReason.name,
-        stack: errorEventOrReason.stack,
-      };
-    }
-    // Fallback for non-Error objects.
-    try {
-      return {
-        message: JSON.stringify(errorEventOrReason),
-        name: 'UnknownErrorType',
-        stack: null,
-      };
-    } catch (e) {
-      return {
-        message: String(errorEventOrReason),
-        name: 'UnknownErrorTypeNonStringifiable',
-        stack: null,
-      };
-    }
-  }
-
-  /**
-   * Converts an array of arguments (from log/error) into a single string.
-   * Handles Error objects specially to include their message and stack.
-   * @param {Array<*>} args - Arguments passed to console methods.
-   * @return {string} A string representation of the arguments.
-   */
-  function stringifyArgs(args) {
-    return args
-      .map((arg) => {
-        if (arg instanceof Error) {
-          const {message, stack} = arg;
-          return `Error: ${message}${stack ? ('\nStack: ' + stack) : ''}`;
-        }
-        if (typeof arg === 'object' && arg !== null) {
-          try {
-            return JSON.stringify(arg);
-          } catch (error) {
-            return '[Circular Object]';
-          }
-        } else {
-          return String(arg);
-        }
-      })
-      .join(' ');
-  }
-
-  console.log = function(...args) {
-    const logString = stringifyArgs(args);
-    window.parent.postMessage({ type: 'log', message: logString }, '*');
-    originalConsoleLog.apply(console, args);
-  };
-
-  console.error = function(...args) {
-    let errorData;
-    if (args.length > 0 && args[0] instanceof Error) {
-      const err = args[0];
-      // If the first arg is an Error, capture its details.
-      errorData = {
-        type: 'error',
-        source: 'CONSOLE_ERROR',
-        ...getErrorObject(err),
-        rawArgsString: stringifyArgs(args.slice(1)),
-        timestamp: new Date().toISOString(),
-      };
-    } else {
-      // If not an Error object, treat all args as a general error message.
-      errorData = {
-        type: 'error',
-        source: 'CONSOLE_ERROR',
-        message: stringifyArgs(args),
-        name: 'ConsoleLoggedError',
-        stack: null,
-        timestamp: new Date().toISOString(),
-      };
-    }
-    window.parent.postMessage(errorData, '*');
-    originalConsoleError.apply(console, args);
-  };
-
-  // Listen for global unhandled synchronous errors.
-  window.addEventListener('error', function(event) {
-    const errorDetails = event.error ? getErrorObject(event.error) : {
-      message: event.message,
-      name: 'GlobalError',
-      stack: null,
-      filename: event.filename,
-      lineno: event.lineno,
-      colno: event.colno,
-    };
-
-    window.parent.postMessage({
-      type: 'error',
-      source: 'global',
-      ...errorDetails,
-      message: errorDetails.message || event.message,
-      timestamp: new Date().toISOString(),
-    }, '*');
-  });
-
-  // Listen for unhandled promise rejections (asynchronous errors).
-  window.addEventListener('unhandledrejection', function(event) {
-    const errorDetails = getErrorObject(event.reason);
-
-    window.parent.postMessage({
-      type: 'error',
-      source: 'unhandledrejection',
-      ...errorDetails,
-      message: errorDetails.message || 'Unhandled Promise Rejection',
-      timestamp: new Date().toISOString(),
-    }, '*');
-  });
-
-})();</script>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Tanur Manifest &amp; Departure Ops — PT Tanur Muthmainnah Tour</title>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tanur Manifest & Departure Ops — PT Tanur Muthmainnah Tour</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/lucide@latest" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js" crossorigin="anonymous"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" crossorigin="anonymous"></script>
-  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" crossorigin="anonymous"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
   <style>
     body { font-family: 'Inter', sans-serif; }
     .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
@@ -852,7 +38,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
     }
   </style>
-<style>*, ::before, ::after{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/* ! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com */*,::after,::before{box-sizing:border-box;border-width:0;border-style:solid;border-color:#e5e7eb}::after,::before{--tw-content:''}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;tab-size:4;font-family:ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0;padding:0}legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.fixed{position:fixed}.absolute{position:absolute}.relative{position:relative}.sticky{position:sticky}.inset-0{inset:0px}.bottom-4{bottom:1rem}.right-4{right:1rem}.top-0{top:0px}.right-2\.5{right:0.625rem}.top-1\/2{top:50%}.z-30{z-index:30}.z-50{z-index:50}.mx-auto{margin-left:auto;margin-right:auto}.ml-1{margin-left:0.25rem}.mt-1{margin-top:0.25rem}.mt-0\.5{margin-top:0.125rem}.flex{display:flex}.grid{display:grid}.hidden{display:none}.h-2{height:0.5rem}.h-3\.5{height:0.875rem}.h-9{height:2.25rem}.h-12{height:3rem}.h-4{height:1rem}.h-5{height:1.25rem}.max-h-\[92vh\]{max-height:92vh}.min-h-screen{min-height:100vh}.w-2{width:0.5rem}.w-3\.5{width:0.875rem}.w-60{width:15rem}.w-9{width:2.25rem}.w-full{width:100%}.w-36{width:9rem}.w-12{width:3rem}.w-14{width:3.5rem}.w-20{width:5rem}.w-4{width:1rem}.w-5{width:1.25rem}.min-w-0{min-width:0px}.min-w-\[115px\]{min-width:115px}.min-w-\[125px\]{min-width:125px}.min-w-\[215px\]{min-width:215px}.min-w-\[72px\]{min-width:72px}.min-w-\[780px\]{min-width:780px}.min-w-\[92px\]{min-width:92px}.min-w-\[95px\]{min-width:95px}.max-w-\[1600px\]{max-width:1600px}.max-w-\[190px\]{max-width:190px}.max-w-sm{max-width:24rem}.max-w-3xl{max-width:48rem}.max-w-5xl{max-width:64rem}.max-w-lg{max-width:32rem}.max-w-md{max-width:28rem}.flex-1{flex:1 1 0%}.shrink-0{flex-shrink:0}.border-collapse{border-collapse:collapse}.-translate-y-1\/2{--tw-translate-y:-50%;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}@keyframes ping{75%, 100%{transform:scale(2);opacity:0}}.animate-ping{animation:ping 1s cubic-bezier(0, 0, 0.2, 1) infinite}.cursor-pointer{cursor:pointer}.select-none{-webkit-user-select:none;user-select:none}.grid-cols-1{grid-template-columns:repeat(1, minmax(0, 1fr))}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.items-center{align-items:center}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.gap-1{gap:0.25rem}.gap-1\.5{gap:0.375rem}.gap-2{gap:0.5rem}.gap-2\.5{gap:0.625rem}.gap-3{gap:0.75rem}.gap-4{gap:1rem}.gap-x-3{column-gap:0.75rem}.gap-y-1\.5{row-gap:0.375rem}.space-y-4 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1rem * var(--tw-space-y-reverse))}.space-y-3 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.75rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.75rem * var(--tw-space-y-reverse))}.space-y-1\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.375rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.375rem * var(--tw-space-y-reverse))}.space-y-3\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.875rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.875rem * var(--tw-space-y-reverse))}.space-y-2 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.5rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.5rem * var(--tw-space-y-reverse))}.space-y-1 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.25rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.25rem * var(--tw-space-y-reverse))}.overflow-hidden{overflow:hidden}.overflow-x-auto{overflow-x:auto}.overflow-y-auto{overflow-y:auto}.truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.whitespace-nowrap{white-space:nowrap}.rounded-2xl{border-radius:1rem}.rounded-full{border-radius:9999px}.rounded-lg{border-radius:0.5rem}.rounded-xl{border-radius:0.75rem}.rounded{border-radius:0.25rem}.rounded-3xl{border-radius:1.5rem}.border{border-width:1px}.border-b{border-bottom-width:1px}.border-r{border-right-width:1px}.border-t{border-top-width:1px}.border-amber-300{--tw-border-opacity:1;border-color:rgb(252 211 77 / var(--tw-border-opacity, 1))}.border-emerald-700{--tw-border-opacity:1;border-color:rgb(4 120 87 / var(--tw-border-opacity, 1))}.border-emerald-800{--tw-border-opacity:1;border-color:rgb(6 95 70 / var(--tw-border-opacity, 1))}.border-rose-700{--tw-border-opacity:1;border-color:rgb(190 18 60 / var(--tw-border-opacity, 1))}.border-sky-700{--tw-border-opacity:1;border-color:rgb(3 105 161 / var(--tw-border-opacity, 1))}.border-slate-200{--tw-border-opacity:1;border-color:rgb(226 232 240 / var(--tw-border-opacity, 1))}.border-emerald-200{--tw-border-opacity:1;border-color:rgb(167 243 208 / var(--tw-border-opacity, 1))}.border-slate-300{--tw-border-opacity:1;border-color:rgb(203 213 225 / var(--tw-border-opacity, 1))}.border-amber-200{--tw-border-opacity:1;border-color:rgb(253 230 138 / var(--tw-border-opacity, 1))}.border-emerald-400{--tw-border-opacity:1;border-color:rgb(52 211 153 / var(--tw-border-opacity, 1))}.border-rose-200{--tw-border-opacity:1;border-color:rgb(254 205 211 / var(--tw-border-opacity, 1))}.border-sky-200{--tw-border-opacity:1;border-color:rgb(186 230 253 / var(--tw-border-opacity, 1))}.border-slate-100{--tw-border-opacity:1;border-color:rgb(241 245 249 / var(--tw-border-opacity, 1))}.border-emerald-600{--tw-border-opacity:1;border-color:rgb(5 150 105 / var(--tw-border-opacity, 1))}.border-indigo-600{--tw-border-opacity:1;border-color:rgb(79 70 229 / var(--tw-border-opacity, 1))}.border-slate-600{--tw-border-opacity:1;border-color:rgb(71 85 105 / var(--tw-border-opacity, 1))}.border-slate-800{--tw-border-opacity:1;border-color:rgb(30 41 59 / var(--tw-border-opacity, 1))}.border-amber-400{--tw-border-opacity:1;border-color:rgb(251 191 36 / var(--tw-border-opacity, 1))}.bg-slate-100{--tw-bg-opacity:1;background-color:rgb(241 245 249 / var(--tw-bg-opacity, 1))}.bg-amber-400{--tw-bg-opacity:1;background-color:rgb(251 191 36 / var(--tw-bg-opacity, 1))}.bg-emerald-800{--tw-bg-opacity:1;background-color:rgb(6 95 70 / var(--tw-bg-opacity, 1))}.bg-emerald-900{--tw-bg-opacity:1;background-color:rgb(6 78 59 / var(--tw-bg-opacity, 1))}.bg-emerald-900\/80{background-color:rgb(6 78 59 / 0.8)}.bg-emerald-900\/90{background-color:rgb(6 78 59 / 0.9)}.bg-emerald-950{--tw-bg-opacity:1;background-color:rgb(2 44 34 / var(--tw-bg-opacity, 1))}.bg-rose-800{--tw-bg-opacity:1;background-color:rgb(159 18 57 / var(--tw-bg-opacity, 1))}.bg-sky-900{--tw-bg-opacity:1;background-color:rgb(12 74 110 / var(--tw-bg-opacity, 1))}.bg-transparent{background-color:transparent}.bg-white{--tw-bg-opacity:1;background-color:rgb(255 255 255 / var(--tw-bg-opacity, 1))}.bg-emerald-50\/70{background-color:rgb(236 253 245 / 0.7)}.bg-rose-700{--tw-bg-opacity:1;background-color:rgb(190 18 60 / var(--tw-bg-opacity, 1))}.bg-sky-700{--tw-bg-opacity:1;background-color:rgb(3 105 161 / var(--tw-bg-opacity, 1))}.bg-slate-50{--tw-bg-opacity:1;background-color:rgb(248 250 252 / var(--tw-bg-opacity, 1))}.bg-slate-800{--tw-bg-opacity:1;background-color:rgb(30 41 59 / var(--tw-bg-opacity, 1))}.bg-slate-950\/70{background-color:rgb(2 6 23 / 0.7)}.bg-slate-950\/75{background-color:rgb(2 6 23 / 0.75)}.bg-amber-300{--tw-bg-opacity:1;background-color:rgb(252 211 77 / var(--tw-bg-opacity, 1))}.bg-amber-50{--tw-bg-opacity:1;background-color:rgb(255 251 235 / var(--tw-bg-opacity, 1))}.bg-amber-50\/70{background-color:rgb(255 251 235 / 0.7)}.bg-emerald-100{--tw-bg-opacity:1;background-color:rgb(209 250 229 / var(--tw-bg-opacity, 1))}.bg-emerald-50{--tw-bg-opacity:1;background-color:rgb(236 253 245 / var(--tw-bg-opacity, 1))}.bg-emerald-700{--tw-bg-opacity:1;background-color:rgb(4 120 87 / var(--tw-bg-opacity, 1))}.bg-emerald-950\/95{background-color:rgb(2 44 34 / 0.95)}.bg-rose-50{--tw-bg-opacity:1;background-color:rgb(255 241 242 / var(--tw-bg-opacity, 1))}.bg-rose-50\/50{background-color:rgb(255 241 242 / 0.5)}.bg-sky-50{--tw-bg-opacity:1;background-color:rgb(240 249 255 / var(--tw-bg-opacity, 1))}.bg-emerald-500{--tw-bg-opacity:1;background-color:rgb(16 185 129 / var(--tw-bg-opacity, 1))}.bg-indigo-800{--tw-bg-opacity:1;background-color:rgb(55 48 163 / var(--tw-bg-opacity, 1))}.bg-sky-600{--tw-bg-opacity:1;background-color:rgb(2 132 199 / var(--tw-bg-opacity, 1))}.bg-slate-900{--tw-bg-opacity:1;background-color:rgb(15 23 42 / var(--tw-bg-opacity, 1))}.bg-slate-950{--tw-bg-opacity:1;background-color:rgb(2 6 23 / var(--tw-bg-opacity, 1))}.bg-sky-400{--tw-bg-opacity:1;background-color:rgb(56 189 248 / var(--tw-bg-opacity, 1))}.bg-amber-500{--tw-bg-opacity:1;background-color:rgb(245 158 11 / var(--tw-bg-opacity, 1))}.p-0\.5{padding:0.125rem}.p-2{padding:0.5rem}.p-3{padding:0.75rem}.p-1{padding:0.25rem}.p-2\.5{padding:0.625rem}.p-4{padding:1rem}.p-5{padding:1.25rem}.p-3\.5{padding:0.875rem}.px-1\.5{padding-left:0.375rem;padding-right:0.375rem}.px-2{padding-left:0.5rem;padding-right:0.5rem}.px-2\.5{padding-left:0.625rem;padding-right:0.625rem}.px-3{padding-left:0.75rem;padding-right:0.75rem}.py-0\.5{padding-top:0.125rem;padding-bottom:0.125rem}.py-1{padding-top:0.25rem;padding-bottom:0.25rem}.py-1\.5{padding-top:0.375rem;padding-bottom:0.375rem}.py-2{padding-top:0.5rem;padding-bottom:0.5rem}.py-2\.5{padding-top:0.625rem;padding-bottom:0.625rem}.px-1{padding-left:0.25rem;padding-right:0.25rem}.px-3\.5{padding-left:0.875rem;padding-right:0.875rem}.pb-1{padding-bottom:0.25rem}.pt-1{padding-top:0.25rem}.pb-2{padding-bottom:0.5rem}.pb-2\.5{padding-bottom:0.625rem}.pr-16{padding-right:4rem}.pt-2{padding-top:0.5rem}.text-left{text-align:left}.text-center{text-align:center}.font-mono{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace}.text-\[10\.5px\]{font-size:10.5px}.text-\[10px\]{font-size:10px}.text-\[11px\]{font-size:11px}.text-base{font-size:1rem;line-height:1.5rem}.text-sm{font-size:0.875rem;line-height:1.25rem}.text-xs{font-size:0.75rem;line-height:1rem}.text-\[9px\]{font-size:9px}.text-xl{font-size:1.25rem;line-height:1.75rem}.font-black{font-weight:900}.font-bold{font-weight:700}.font-extrabold{font-weight:800}.font-semibold{font-weight:600}.uppercase{text-transform:uppercase}.leading-relaxed{line-height:1.625}.tracking-tight{letter-spacing:-0.025em}.tracking-wider{letter-spacing:0.05em}.tracking-widest{letter-spacing:0.1em}.text-slate-900{--tw-text-opacity:1;color:rgb(15 23 42 / var(--tw-text-opacity, 1))}.text-amber-300{--tw-text-opacity:1;color:rgb(252 211 77 / var(--tw-text-opacity, 1))}.text-amber-400{--tw-text-opacity:1;color:rgb(251 191 36 / var(--tw-text-opacity, 1))}.text-emerald-100{--tw-text-opacity:1;color:rgb(209 250 229 / var(--tw-text-opacity, 1))}.text-emerald-200{--tw-text-opacity:1;color:rgb(167 243 208 / var(--tw-text-opacity, 1))}.text-emerald-300{--tw-text-opacity:1;color:rgb(110 231 183 / var(--tw-text-opacity, 1))}.text-emerald-950{--tw-text-opacity:1;color:rgb(2 44 34 / var(--tw-text-opacity, 1))}.text-sky-200{--tw-text-opacity:1;color:rgb(186 230 253 / var(--tw-text-opacity, 1))}.text-slate-400{--tw-text-opacity:1;color:rgb(148 163 184 / var(--tw-text-opacity, 1))}.text-white{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.text-slate-500{--tw-text-opacity:1;color:rgb(100 116 139 / var(--tw-text-opacity, 1))}.text-amber-800{--tw-text-opacity:1;color:rgb(146 64 14 / var(--tw-text-opacity, 1))}.text-amber-900{--tw-text-opacity:1;color:rgb(120 53 15 / var(--tw-text-opacity, 1))}.text-emerald-700{--tw-text-opacity:1;color:rgb(4 120 87 / var(--tw-text-opacity, 1))}.text-emerald-800{--tw-text-opacity:1;color:rgb(6 95 70 / var(--tw-text-opacity, 1))}.text-emerald-900{--tw-text-opacity:1;color:rgb(6 78 59 / var(--tw-text-opacity, 1))}.text-rose-700{--tw-text-opacity:1;color:rgb(190 18 60 / var(--tw-text-opacity, 1))}.text-rose-800{--tw-text-opacity:1;color:rgb(159 18 57 / var(--tw-text-opacity, 1))}.text-sky-900{--tw-text-opacity:1;color:rgb(12 74 110 / var(--tw-text-opacity, 1))}.text-slate-600{--tw-text-opacity:1;color:rgb(71 85 105 / var(--tw-text-opacity, 1))}.text-slate-700{--tw-text-opacity:1;color:rgb(51 65 85 / var(--tw-text-opacity, 1))}.text-slate-800{--tw-text-opacity:1;color:rgb(30 41 59 / var(--tw-text-opacity, 1))}.text-amber-700{--tw-text-opacity:1;color:rgb(180 83 9 / var(--tw-text-opacity, 1))}.text-sky-300{--tw-text-opacity:1;color:rgb(125 211 252 / var(--tw-text-opacity, 1))}.text-slate-100{--tw-text-opacity:1;color:rgb(241 245 249 / var(--tw-text-opacity, 1))}.text-amber-950{--tw-text-opacity:1;color:rgb(69 26 3 / var(--tw-text-opacity, 1))}.accent-emerald-800{accent-color:#065f46}.opacity-75{opacity:0.75}.shadow-sm{--tw-shadow:0 1px 2px 0 rgb(0 0 0 / 0.05);--tw-shadow-colored:0 1px 2px 0 var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-2xl{--tw-shadow:0 25px 50px -12px rgb(0 0 0 / 0.25);--tw-shadow-colored:0 25px 50px -12px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow{--tw-shadow:0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 1px 3px 0 var(--tw-shadow-color), 0 1px 2px -1px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-lg{--tw-shadow:0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 10px 15px -3px var(--tw-shadow-color), 0 4px 6px -4px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.transition{transition-property:color, background-color, border-color, fill, stroke, opacity, box-shadow, transform, filter, -webkit-text-decoration-color, -webkit-backdrop-filter;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter, -webkit-text-decoration-color, -webkit-backdrop-filter;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.transition-all{transition-property:all;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.hover\:bg-amber-300:hover{--tw-bg-opacity:1;background-color:rgb(252 211 77 / var(--tw-bg-opacity, 1))}.hover\:bg-emerald-700:hover{--tw-bg-opacity:1;background-color:rgb(4 120 87 / var(--tw-bg-opacity, 1))}.hover\:bg-emerald-800:hover{--tw-bg-opacity:1;background-color:rgb(6 95 70 / var(--tw-bg-opacity, 1))}.hover\:bg-rose-700:hover{--tw-bg-opacity:1;background-color:rgb(190 18 60 / var(--tw-bg-opacity, 1))}.hover\:bg-emerald-900:hover{--tw-bg-opacity:1;background-color:rgb(6 78 59 / var(--tw-bg-opacity, 1))}.hover\:bg-rose-800:hover{--tw-bg-opacity:1;background-color:rgb(159 18 57 / var(--tw-bg-opacity, 1))}.hover\:bg-sky-800:hover{--tw-bg-opacity:1;background-color:rgb(7 89 133 / var(--tw-bg-opacity, 1))}.hover\:bg-slate-200:hover{--tw-bg-opacity:1;background-color:rgb(226 232 240 / var(--tw-bg-opacity, 1))}.hover\:bg-slate-900:hover{--tw-bg-opacity:1;background-color:rgb(15 23 42 / var(--tw-bg-opacity, 1))}.hover\:bg-amber-200:hover{--tw-bg-opacity:1;background-color:rgb(253 230 138 / var(--tw-bg-opacity, 1))}.hover\:bg-emerald-50\/30:hover{background-color:rgb(236 253 245 / 0.3)}.hover\:bg-rose-200:hover{--tw-bg-opacity:1;background-color:rgb(254 205 211 / var(--tw-bg-opacity, 1))}.hover\:bg-slate-100:hover{--tw-bg-opacity:1;background-color:rgb(241 245 249 / var(--tw-bg-opacity, 1))}.hover\:bg-emerald-400:hover{--tw-bg-opacity:1;background-color:rgb(52 211 153 / var(--tw-bg-opacity, 1))}.hover\:bg-emerald-600:hover{--tw-bg-opacity:1;background-color:rgb(5 150 105 / var(--tw-bg-opacity, 1))}.hover\:bg-indigo-700:hover{--tw-bg-opacity:1;background-color:rgb(67 56 202 / var(--tw-bg-opacity, 1))}.hover\:bg-sky-500:hover{--tw-bg-opacity:1;background-color:rgb(14 165 233 / var(--tw-bg-opacity, 1))}.hover\:bg-slate-700:hover{--tw-bg-opacity:1;background-color:rgb(51 65 85 / var(--tw-bg-opacity, 1))}.hover\:text-white:hover{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.hover\:opacity-100:hover{opacity:1}.focus\:border-emerald-700:focus{--tw-border-opacity:1;border-color:rgb(4 120 87 / var(--tw-border-opacity, 1))}.focus\:outline-none:focus{outline:2px solid transparent;outline-offset:2px}.disabled\:bg-slate-100:disabled{--tw-bg-opacity:1;background-color:rgb(241 245 249 / var(--tw-bg-opacity, 1))}.disabled\:bg-slate-400:disabled{--tw-bg-opacity:1;background-color:rgb(148 163 184 / var(--tw-bg-opacity, 1))}@media (min-width: 640px){.sm\:inline{display:inline}.sm\:w-64{width:16rem}.sm\:w-auto{width:auto}.sm\:max-w-\[260px\]{max-width:260px}.sm\:grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.sm\:p-5{padding:1.25rem}.sm\:px-5{padding-left:1.25rem;padding-right:1.25rem}.sm\:text-base{font-size:1rem;line-height:1.5rem}.sm\:text-lg{font-size:1.125rem;line-height:1.75rem}}@media (min-width: 768px){.md\:inline-flex{display:inline-flex}.md\:grid-cols-3{grid-template-columns:repeat(3, minmax(0, 1fr))}.md\:grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}}@media (min-width: 1024px){.lg\:inline-block{display:inline-block}.lg\:flex{display:flex}.lg\:hidden{display:none}.lg\:grid-cols-4{grid-template-columns:repeat(4, minmax(0, 1fr))}.lg\:grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.lg\:flex-row{flex-direction:row}}@media (min-width: 1280px){.xl\:inline-flex{display:inline-flex}}</style></head>
+</head>
 <body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col">
 
   <!-- TOP HEADER -->
@@ -873,17 +59,17 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       <div class="flex flex-wrap items-center gap-2">
         <!-- Batch Selector & New Departure Button -->
         <div class="flex items-center gap-1 bg-emerald-900/90 border border-emerald-700 rounded-xl px-2 py-1">
-          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="plane-takeoff" aria-hidden="true" class="lucide lucide-plane-takeoff w-3.5 h-3.5 text-amber-400 shrink-0"><path d="M2 22h20"></path><path d="M6.36 17.4 4 17l-2-4 1.1-.55a2 2 0 0 1 1.8 0l.17.1a2 2 0 0 0 1.8 0L8 12 5 6l.9-.45a2 2 0 0 1 2.09.2l4.02 3a2 2 0 0 0 2.1.2l4.19-2.06a2.4 2.4 0 0 1 1.73-.17L21 7a1.4 1.4 0 0 1 .87 1.99l-.38.76c-.23.46-.6.84-1.07 1.08L7.58 17.2a2 2 0 0 1-1.22.18Z"></path></svg>
-          <select id="batch-selector" onchange="switchBatch(this.value)" class="bg-transparent text-xs font-bold text-white focus:outline-none max-w-[190px] sm:max-w-[260px] truncate"><option value="batch-2026-08-08" selected="" class="text-slate-900">MANIFEST 08 AGUSTUS 2026 (12D) 42pax /by GA</option></select>
+          <i data-lucide="plane-takeoff" class="w-3.5 h-3.5 text-amber-400 shrink-0"></i>
+          <select id="batch-selector" onchange="switchBatch(this.value)" class="bg-transparent text-xs font-bold text-white focus:outline-none max-w-[190px] sm:max-w-[260px] truncate"></select>
           <button type="button" onclick="openNewDepartureBatchModal()" class="ml-1 px-2 py-0.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-emerald-950 text-[10.5px] font-black shrink-0" title="Buat Kloter Keberangkatan Baru">+ Kloter Baru</button>
           <button type="button" onclick="openEditCurrentBatchModal()" class="px-1.5 py-0.5 rounded-lg bg-emerald-800 hover:bg-emerald-700 text-emerald-100 text-[10.5px] font-bold shrink-0" title="Pengaturan Kloter Aktif">⚙</button>
         </div>
 
         <!-- Active User / Role Badge & Logout -->
         <div class="flex items-center gap-1.5">
-          <div id="active-user-badge" class="flex items-center gap-1.5 text-xs font-extrabold rounded-xl px-2.5 py-1.5 bg-amber-400 text-emerald-950 border border-amber-300 shadow-2xs"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="shield-check" aria-hidden="true" class="lucide lucide-shield-check w-3.5 h-3.5 text-emerald-950"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path><path d="m9 12 2 2 4-4"></path></svg><span>Super Admin • H. Ahmad Fauzi</span></div>
+          <div id="active-user-badge" class="flex items-center gap-1.5 text-xs font-extrabold rounded-xl px-2.5 py-1.5 bg-amber-400 text-emerald-950 border border-amber-300 shadow-2xs"></div>
           <button type="button" onclick="logoutUser()" class="px-2.5 py-1.5 rounded-xl bg-rose-800 hover:bg-rose-700 text-white text-[11px] font-extrabold border border-rose-700 flex items-center gap-1" title="Keluar / Kunci Sesi">
-            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="log-out" aria-hidden="true" class="lucide lucide-log-out w-3.5 h-3.5"><path d="m16 17 5-5-5-5"></path><path d="M21 12H9"></path><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path></svg>
+            <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
             <span class="hidden sm:inline">Logout</span>
           </button>
         </div>
@@ -891,13 +77,13 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         <!-- Cloudflare Online Sync Badge -->
         <button type="button" onclick="selectMainTab('cloudflare')" id="cf-header-status-btn" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold border transition bg-emerald-900/80 border-emerald-700 text-emerald-100 hover:bg-emerald-800" title="Pengaturan Sinkronisasi Online Cloudflare D1/KV (tanur-ops.pages.dev)">
           <span id="cf-status-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
-          <span id="cf-status-label">CF Siap (Cek D1/KV)</span>
+          <span id="cf-status-label">Lokal</span>
         </button>
 
         <!-- Hide / Unhide Navigation Menu & Sidebar Mode Controls -->
         <div id="sidebar-mode-controls" class="flex items-center gap-1 bg-emerald-900 rounded-xl p-0.5 border border-emerald-700 text-[11px] font-extrabold">
           <button type="button" onclick="toggleNavMenuVisibility()" id="btn-nav-toggle" class="px-2.5 py-1 rounded-lg bg-emerald-800 hover:bg-emerald-700 text-amber-300 flex items-center gap-1" title="Sembunyikan / Tampilkan Menu Navigasi">
-            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="panel-left-close" aria-hidden="true" class="lucide lucide-panel-left-close w-3.5 h-3.5"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M9 3v18"></path><path d="m16 15-3-3 3-3"></path></svg>
+            <i data-lucide="panel-left-close" class="w-3.5 h-3.5"></i>
             <span id="btn-nav-toggle-label">Hide Menu</span>
           </button>
           <button type="button" onclick="setSidebarMode('full')" id="btn-sidebar-full" class="hidden lg:inline-block px-2 py-1 rounded-lg bg-amber-400 text-emerald-950">Full</button>
@@ -970,18 +156,18 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         <div class="flex flex-wrap items-center gap-2">
           <select id="barcode-paper-mode" onchange="rerenderActiveBarcodes()" class="border border-slate-300 rounded-xl px-2.5 py-1.5 font-bold bg-white">
             <option value="a4-2">Kertas A4 — Stiker Besar (2 Kolom)</option>
-            <option value="a4-3" selected="">Kertas A4 — Stiker Sedang (3 Kolom)</option>
+            <option value="a4-3" selected>Kertas A4 — Stiker Sedang (3 Kolom)</option>
             <option value="a4-4">Kertas A4 — Stiker Rapat (4 Kolom)</option>
             <option value="thermal-50">Thermal Stiker 50x30mm</option>
             <option value="thermal-58">Thermal Stiker 58x40mm</option>
           </select>
           <select id="barcode-size-mode" onchange="rerenderActiveBarcodes()" class="border border-slate-300 rounded-xl px-2.5 py-1.5 font-bold bg-white">
             <option value="md">Ukuran QR: Standar</option>
-            <option value="lg" selected="">Ukuran QR: Besar</option>
+            <option value="lg" selected>Ukuran QR: Besar</option>
             <option value="xl">Ukuran QR: Ekstra Besar</option>
           </select>
           <select id="barcode-label-mode" onchange="rerenderActiveBarcodes()" class="border border-slate-300 rounded-xl px-2.5 py-1.5 font-bold bg-white">
-            <option value="qr_and_text" selected="">QR Code + Teks Pilihan</option>
+            <option value="qr_and_text" selected>QR Code + Teks Pilihan</option>
             <option value="qr_only">Hanya QR Code Saja</option>
           </select>
         </div>
@@ -998,16 +184,16 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       <!-- Custom Info Checkboxes -->
       <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px]">
         <span class="font-black text-emerald-950">Custom Info Stiker:</span>
-        <label class="flex items-center gap-1 font-bold cursor-pointer"><input type="checkbox" id="qr-opt-nama" checked="" onchange="rerenderActiveBarcodes()" class="accent-emerald-800"> Nama</label>
-        <label class="flex items-center gap-1 font-bold cursor-pointer"><input type="checkbox" id="qr-opt-barang" checked="" onchange="rerenderActiveBarcodes()" class="accent-emerald-800"> Kode &amp; Barang</label>
-        <label class="flex items-center gap-1 font-bold cursor-pointer"><input type="checkbox" id="qr-opt-paspor" checked="" onchange="rerenderActiveBarcodes()" class="accent-emerald-800"> No. Paspor</label>
-        <label class="flex items-center gap-1 font-bold cursor-pointer"><input type="checkbox" id="qr-opt-grup" checked="" onchange="rerenderActiveBarcodes()" class="accent-emerald-800"> Grup</label>
-        <label class="flex items-center gap-1 font-bold cursor-pointer"><input type="checkbox" id="qr-opt-maskapai" checked="" onchange="rerenderActiveBarcodes()" class="accent-emerald-800"> Maskapai</label>
-        <label class="flex items-center gap-1 font-bold cursor-pointer"><input type="checkbox" id="qr-opt-makkah" checked="" onchange="rerenderActiveBarcodes()" class="accent-emerald-800"> Hotel Mekkah</label>
-        <label class="flex items-center gap-1 font-bold cursor-pointer"><input type="checkbox" id="qr-opt-madinah" checked="" onchange="rerenderActiveBarcodes()" class="accent-emerald-800"> Hotel Madinah</label>
-        <label class="flex items-center gap-1 font-bold cursor-pointer"><input type="checkbox" id="qr-opt-tgl" onchange="rerenderActiveBarcodes()" class="accent-emerald-800"> Tgl Brk</label>
-        <label class="flex items-center gap-1 font-bold cursor-pointer"><input type="checkbox" id="qr-opt-fase" onchange="rerenderActiveBarcodes()" class="accent-emerald-800"> Fase</label>
-        <input type="text" id="qr-opt-custom-note" oninput="rerenderActiveBarcodes()" placeholder="+ Catatan tambahan..." class="border border-slate-300 rounded-lg px-2 py-0.5 text-[11px] bg-white w-36">
+        <label class="flex items-center gap-1 font-bold cursor-pointer"><input type="checkbox" id="qr-opt-nama" checked onchange="rerenderActiveBarcodes()" class="accent-emerald-800" /> Nama</label>
+        <label class="flex items-center gap-1 font-bold cursor-pointer"><input type="checkbox" id="qr-opt-barang" checked onchange="rerenderActiveBarcodes()" class="accent-emerald-800" /> Kode &amp; Barang</label>
+        <label class="flex items-center gap-1 font-bold cursor-pointer"><input type="checkbox" id="qr-opt-paspor" checked onchange="rerenderActiveBarcodes()" class="accent-emerald-800" /> No. Paspor</label>
+        <label class="flex items-center gap-1 font-bold cursor-pointer"><input type="checkbox" id="qr-opt-grup" checked onchange="rerenderActiveBarcodes()" class="accent-emerald-800" /> Grup</label>
+        <label class="flex items-center gap-1 font-bold cursor-pointer"><input type="checkbox" id="qr-opt-maskapai" checked onchange="rerenderActiveBarcodes()" class="accent-emerald-800" /> Maskapai</label>
+        <label class="flex items-center gap-1 font-bold cursor-pointer"><input type="checkbox" id="qr-opt-makkah" checked onchange="rerenderActiveBarcodes()" class="accent-emerald-800" /> Hotel Mekkah</label>
+        <label class="flex items-center gap-1 font-bold cursor-pointer"><input type="checkbox" id="qr-opt-madinah" checked onchange="rerenderActiveBarcodes()" class="accent-emerald-800" /> Hotel Madinah</label>
+        <label class="flex items-center gap-1 font-bold cursor-pointer"><input type="checkbox" id="qr-opt-tgl" onchange="rerenderActiveBarcodes()" class="accent-emerald-800" /> Tgl Brk</label>
+        <label class="flex items-center gap-1 font-bold cursor-pointer"><input type="checkbox" id="qr-opt-fase" onchange="rerenderActiveBarcodes()" class="accent-emerald-800" /> Fase</label>
+        <input type="text" id="qr-opt-custom-note" oninput="rerenderActiveBarcodes()" placeholder="+ Catatan tambahan..." class="border border-slate-300 rounded-lg px-2 py-0.5 text-[11px] bg-white w-36" />
       </div>
 
       <!-- Live Preview Grid -->
@@ -4357,21 +3543,48 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
     // =========================================================================
     // 13. MODUL 9: FOLDER MANAGE & KONEKSI GOOGLE DRIVE STORAGE
     // =========================================================================
+    function extractGoogleDriveFolderId(urlOrId) {
+      const s = String(urlOrId || '').trim();
+      if (!s) return '';
+      const folderMatch = s.match(/\/folders\/([a-zA-Z0-9_-]+)/);
+      if (folderMatch) return folderMatch[1];
+      const idParamMatch = s.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      if (idParamMatch) return idParamMatch[1];
+      if (/^[a-zA-Z0-9_-]{10,}$/.test(s)) return s;
+      return '';
+    }
+
+    function extractGoogleDriveFileId(urlOrId) {
+      const s = String(urlOrId || '').trim();
+      if (!s) return '';
+      const fileMatch = s.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) || s.match(/\/d\/([a-zA-Z0-9_-]+)/);
+      if (fileMatch) return fileMatch[1];
+      const idParamMatch = s.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      if (idParamMatch) return idParamMatch[1];
+      if (/^[a-zA-Z0-9_-]{10,}$/.test(s)) return s;
+      return '';
+    }
+
     function ensureGoogleDriveArchiveState() {
       if (!appState.googleDrive) {
         appState.googleDrive = {
-          connected: true,
-          rootFolderUrl: 'https://drive.google.com/drive/folders/tanur-manifest-archive',
+          connected: false,
+          rootFolderUrl: '',
+          apiKey: '',
+          oauthToken: '',
+          lastSyncAt: '',
           batchFolders: {},
           files: {}
         };
       }
+      if (!appState.googleDrive.batchFolders) appState.googleDrive.batchFolders = {};
+      if (!appState.googleDrive.files) appState.googleDrive.files = {};
       const b = getCurrentBatch();
       if (!appState.googleDrive.files[b.id]) {
         appState.googleDrive.files[b.id] = [
-          { id: 'gd-1', name: `${b.code}_MANIFEST_RESMI.xlsx`, type: 'Excel Manifest', size: '48 KB', date: '08/08/2026', generator: 'manifest_excel' },
-          { id: 'gd-2', name: `${b.code}_MANIFEST_RESMI.pdf`, type: 'PDF Manifest', size: '142 KB', date: '08/08/2026', generator: 'manifest_pdf' },
-          { id: 'gd-3', name: `${b.code}_SISKOPATUH.xlsx`, type: 'SISKOPATUH', size: '39 KB', date: '08/08/2026', generator: 'siskopatuh_excel' }
+          { id: 'gd-1', source: 'system', name: `${b.code}_MANIFEST_RESMI.xlsx`, type: 'Excel Manifest', size: '48 KB', date: '08/08/2026', generator: 'manifest_excel' },
+          { id: 'gd-2', source: 'system', name: `${b.code}_MANIFEST_RESMI.pdf`, type: 'PDF Manifest', size: '142 KB', date: '08/08/2026', generator: 'manifest_pdf' },
+          { id: 'gd-3', source: 'system', name: `${b.code}_SISKOPATUH.xlsx`, type: 'SISKOPATUH', size: '39 KB', date: '08/08/2026', generator: 'siskopatuh_excel' }
         ];
       }
       return appState.googleDrive;
@@ -4380,52 +3593,99 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
     function renderFolderManageModule() {
       const b = getCurrentBatch();
       const gd = ensureGoogleDriveArchiveState();
-      const batchUrl = gd.batchFolders[b.id] || gd.rootFolderUrl;
+      const batchUrl = gd.batchFolders[b.id] || gd.rootFolderUrl || '';
+      const folderId = extractGoogleDriveFolderId(batchUrl);
+      const isConnected = Boolean(folderId);
       const files = gd.files[b.id] || [];
 
       return `
         <div class="space-y-4 text-xs">
+          <!-- Header & Quick Actions -->
           <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs flex flex-wrap items-center justify-between gap-3">
             <div>
-              <div class="text-[10px] font-extrabold uppercase text-emerald-700">Arsip Kloter Terintegrasi Google Drive Storage</div>
-              <h2 class="text-base font-black text-emerald-950">Folder Manage — ${b.code}</h2>
+              <div class="flex items-center gap-2">
+                <span class="text-[10px] font-extrabold uppercase text-emerald-700">Arsip Kloter Terintegrasi Google Drive Storage</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${isConnected ? 'bg-emerald-100 text-emerald-900' : 'bg-amber-100 text-amber-900'}">
+                  ${isConnected ? '● Google Drive Terhubung' : '○ Belum Tertaut Folder Drive'}
+                </span>
+              </div>
+              <h2 class="text-base font-black text-emerald-950 mt-0.5">Folder Manage — ${b.code}</h2>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <a href="${batchUrl}" target="_blank" rel="noopener" class="px-3 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-extrabold">↗ Buka di Google Drive</a>
+              ${batchUrl ? `<a href="${batchUrl}" target="_blank" rel="noopener" class="px-3 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-extrabold">↗ Buka Folder Google Drive</a>` : ''}
+              <button type="button" onclick="openAddGoogleDriveLinkModal()" class="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 font-extrabold">🔗 Tautkan File Google Drive</button>
               <label class="px-3 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-extrabold cursor-pointer">
-                📤 Simpan File ke Folder Drive
+                📤 Upload File ke Drive &amp; Arsip
                 <input type="file" onchange="uploadFileToBatchDriveFolder(event)" class="hidden" />
               </label>
             </div>
           </div>
 
-          <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
-            <label class="font-extrabold text-slate-700">Link Folder Google Drive Kloter Ini:</label>
-            <div class="flex gap-2">
-              <input id="gd-folder-url-input" value="${batchUrl}" class="flex-1 border border-slate-300 rounded-xl px-3 py-1.5 font-mono text-xs" />
-              <button type="button" onclick="saveBatchGoogleDriveUrl()" class="px-4 py-1.5 rounded-xl bg-amber-400 text-emerald-950 font-extrabold">Simpan Link</button>
+          <!-- Google Drive Connection Config Card -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+              <div class="font-black text-emerald-950 flex items-center gap-1.5">
+                <i data-lucide="hard-drive" class="w-4 h-4 text-emerald-700"></i>
+                <span>Pengaturan Koneksi Folder Google Drive Kloter</span>
+              </div>
+              ${gd.lastSyncAt ? `<span class="text-[10.5px] text-slate-500">Sinkronisasi Drive terakhir: <strong>${gd.lastSyncAt}</strong></span>` : ''}
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+              <div class="lg:col-span-6">
+                <label class="font-extrabold text-slate-700">URL Folder Google Drive Kloter Ini</label>
+                <input id="gd-folder-url-input" value="${batchUrl}" placeholder="https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOpQrStUvWxYz" class="w-full border border-slate-300 rounded-xl px-3 py-1.5 mt-0.5 font-mono text-xs" />
+                <div class="text-[10px] text-slate-500 mt-0.5">Folder ID terdeteksi: <strong class="font-mono text-emerald-800">${folderId || '-'}</strong></div>
+              </div>
+              <div class="lg:col-span-3">
+                <label class="font-extrabold text-slate-700">Google Drive API Key (Opsional)</label>
+                <input id="gd-api-key-input" type="password" value="${gd.apiKey || ''}" placeholder="AIzaSy... (untuk baca isi folder)" class="w-full border border-slate-300 rounded-xl px-3 py-1.5 mt-0.5 font-mono text-xs" />
+              </div>
+              <div class="lg:col-span-3">
+                <label class="font-extrabold text-slate-700">OAuth Access Token (Opsional)</label>
+                <input id="gd-oauth-token-input" type="password" value="${gd.oauthToken || ''}" placeholder="ya29... (untuk upload langsung)" class="w-full border border-slate-300 rounded-xl px-3 py-1.5 mt-0.5 font-mono text-xs" />
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 pt-1">
+              <button type="button" onclick="saveBatchGoogleDriveUrl()" class="px-4 py-1.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-extrabold">✓ Simpan &amp; Koneksikan Folder</button>
+              <button type="button" onclick="syncFilesFromGoogleDriveFolder()" class="px-4 py-1.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-extrabold">🔄 Sinkronkan Daftar File Google Drive</button>
             </div>
           </div>
 
-          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+          <!-- Archived & Connected Google Drive Files Table -->
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-x-auto custom-scroll shadow-2xs">
             <table class="w-full text-xs">
               <thead class="bg-emerald-950 text-white text-left">
                 <tr>
                   <th class="px-3 py-2.5">Nama File Tersimpan</th>
-                  <th class="px-3 py-2.5">Kategori</th>
-                  <th class="px-3 py-2.5">Ukuran</th>
-                  <th class="px-3 py-2.5 text-center">Aksi</th>
+                  <th class="px-3 py-2.5">Sumber / Kategori</th>
+                  <th class="px-3 py-2.5">Ukuran &amp; Tanggal</th>
+                  <th class="px-3 py-2.5 text-center">Lihat &amp; Download</th>
                 </tr>
               </thead>
-              <tbody class="divide-y">
-                ${files.map(f => `
+              <tbody class="divide-y divide-slate-200">
+                ${files.length === 0 ? `
+                  <tr><td colspan="4" class="px-4 py-6 text-center text-slate-400">Belum ada file terhubung di folder kloter ini.</td></tr>
+                ` : files.map(f => `
                   <tr class="hover:bg-slate-50">
-                    <td class="px-3 py-2 font-extrabold text-slate-900">📄 ${f.name}</td>
-                    <td class="px-3 py-2">${f.type}</td>
-                    <td class="px-3 py-2 font-mono text-slate-500">${f.size}</td>
-                    <td class="px-3 py-2 text-center space-x-1">
-                      <button type="button" onclick="viewArchivedDriveFile('${f.id}')" class="px-2.5 py-1 rounded-lg bg-sky-100 text-sky-900 font-bold">👁 Lihat</button>
-                      <button type="button" onclick="downloadArchivedDriveFile('${f.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-800 text-white font-bold">⬇ Download</button>
+                    <td class="px-3 py-2.5">
+                      <div class="font-extrabold text-slate-900 flex items-center gap-1.5">
+                        <span>${f.source === 'gdrive' ? '☁' : '📄'}</span>
+                        <span>${f.name}</span>
+                      </div>
+                      ${f.driveFileId ? `<div class="text-[10px] font-mono text-sky-700">Drive ID: ${f.driveFileId}</div>` : ''}
+                    </td>
+                    <td class="px-3 py-2.5">
+                      <span class="px-2 py-0.5 rounded-lg text-[10px] font-extrabold ${f.source === 'gdrive' ? 'bg-sky-100 text-sky-900' : 'bg-emerald-100 text-emerald-900'}">
+                        ${f.source === 'gdrive' ? 'Google Drive' : (f.type || 'Arsip Sistem')}
+                      </span>
+                    </td>
+                    <td class="px-3 py-2.5 font-mono text-slate-500 text-[11px]">${f.size || '-'} • ${f.date || '-'}</td>
+                    <td class="px-3 py-2.5 text-center whitespace-nowrap space-x-1">
+                      <button type="button" onclick="viewArchivedDriveFile('${f.id}')" class="px-2.5 py-1 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-900 font-extrabold">👁 Lihat</button>
+                      <button type="button" onclick="downloadArchivedDriveFile('${f.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-800 hover:bg-emerald-900 text-white font-extrabold">⬇ Download</button>
+                      ${f.source !== 'system' ? `<button type="button" onclick="removeArchivedDriveFile('${f.id}')" class="px-2 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-800 font-bold" title="Hapus dari Daftar">🗑</button>` : ''}
                     </td>
                   </tr>
                 `).join('')}
@@ -4438,20 +3698,169 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
     function saveBatchGoogleDriveUrl() {
       const b = getCurrentBatch();
       const gd = ensureGoogleDriveArchiveState();
-      gd.batchFolders[b.id] = document.getElementById('gd-folder-url-input')?.value.trim() || gd.rootFolderUrl;
+      const urlVal = (document.getElementById('gd-folder-url-input')?.value || '').trim();
+      const apiKeyVal = (document.getElementById('gd-api-key-input')?.value || '').trim();
+      const oauthVal = (document.getElementById('gd-oauth-token-input')?.value || '').trim();
+      gd.batchFolders[b.id] = urlVal;
+      if (!gd.rootFolderUrl && urlVal) gd.rootFolderUrl = urlVal;
+      gd.apiKey = apiKeyVal;
+      gd.oauthToken = oauthVal;
+      gd.connected = Boolean(extractGoogleDriveFolderId(urlVal));
       saveState();
-      showToast('Tautan Folder Google Drive kloter berhasil disimpan.');
+      renderCurrentTab();
+      showToast(gd.connected ? '✓ Folder Google Drive berhasil dihubungkan dengan kloter ini.' : 'Link disimpan. Masukkan URL folder Google Drive yang valid agar terhubung.');
     }
 
-    function uploadFileToBatchDriveFolder(event) {
+    async function syncFilesFromGoogleDriveFolder() {
+      saveBatchGoogleDriveUrl();
+      const b = getCurrentBatch();
+      const gd = ensureGoogleDriveArchiveState();
+      const folderId = extractGoogleDriveFolderId(gd.batchFolders[b.id] || gd.rootFolderUrl);
+      if (!folderId) {
+        showToast('Masukkan URL Folder Google Drive terlebih dahulu.', 'warn');
+        return;
+      }
+      if (!gd.apiKey && !gd.oauthToken) {
+        showToast('Masukkan Google Drive API Key atau OAuth Token untuk membaca daftar file otomatis, atau gunakan tombol "Tautkan File Google Drive".', 'warn');
+        return;
+      }
+      try {
+        const query = encodeURIComponent(`'${folderId}' in parents and trashed = false`);
+        const fields = encodeURIComponent('files(id,name,mimeType,size,modifiedTime,webViewLink,webContentLink)');
+        const endpoint = gd.oauthToken
+          ? `https://www.googleapis.com/drive/v3/files?q=${query}&fields=${fields}&pageSize=100`
+          : `https://www.googleapis.com/drive/v3/files?q=${query}&fields=${fields}&pageSize=100&key=${encodeURIComponent(gd.apiKey)}`;
+        const headers = gd.oauthToken ? { Authorization: `Bearer ${gd.oauthToken}` } : {};
+        const res = await fetch(endpoint, { headers });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data?.error?.message || `HTTP ${res.status}`);
+        }
+        const driveFiles = Array.isArray(data.files) ? data.files : [];
+        const existingNonDrive = (gd.files[b.id] || []).filter(f => f.source !== 'gdrive');
+        const mappedDrive = driveFiles.map(df => ({
+          id: `gdrive-${df.id}`,
+          driveFileId: df.id,
+          source: 'gdrive',
+          name: df.name,
+          mimeType: df.mimeType || '',
+          type: 'Google Drive File',
+          size: df.size ? `${Math.max(1, Math.round(Number(df.size) / 1024))} KB` : 'Google Docs/Sheet',
+          date: df.modifiedTime ? new Date(df.modifiedTime).toLocaleDateString('id-ID') : '-',
+          webViewLink: df.webViewLink || `https://drive.google.com/file/d/${df.id}/view`,
+          previewUrl: `https://drive.google.com/file/d/${df.id}/preview`,
+          downloadUrl: df.webContentLink || `https://drive.google.com/uc?export=download&id=${df.id}`
+        }));
+        gd.files[b.id] = [...mappedDrive, ...existingNonDrive];
+        gd.lastSyncAt = new Date().toLocaleTimeString('id-ID');
+        saveState();
+        renderCurrentTab();
+        showToast(`☁ Berhasil menyinkronkan ${mappedDrive.length} file dari Google Drive!`);
+      } catch (err) {
+        showToast('Gagal membaca folder Google Drive: ' + err.message, 'error');
+      }
+    }
+
+    function openAddGoogleDriveLinkModal() {
+      const host = document.getElementById('confirm-modal-host');
+      host.innerHTML = `
+        <div class="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-3">
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-4 space-y-3 text-xs">
+            <div class="flex items-center justify-between border-b pb-2">
+              <h3 class="font-black text-sm text-emerald-950">🔗 Tautkan File dari Google Drive</h3>
+              <button type="button" onclick="closeConfirmActionModal()" class="px-2 py-1 rounded-lg bg-slate-100 font-bold">✕</button>
+            </div>
+            <p class="text-[11px] text-slate-600">Tempel link file Google Drive (PDF, Excel, Google Sheets, Paspor Zip, dll.) agar dapat langsung dilihat &amp; diunduh dari folder kloter ini.</p>
+            <div>
+              <label class="font-extrabold text-slate-700">Nama File / Dokumen</label>
+              <input id="gdl-name" placeholder="Contoh: Tiket_Garuda_42Pax.pdf" class="w-full border border-slate-300 rounded-xl px-2.5 py-1.5 mt-0.5 font-bold" />
+            </div>
+            <div>
+              <label class="font-extrabold text-slate-700">Link Share Google Drive</label>
+              <input id="gdl-url" placeholder="https://drive.google.com/file/d/1AbCdEfGh.../view?usp=sharing" class="w-full border border-slate-300 rounded-xl px-2.5 py-1.5 mt-0.5 font-mono" />
+            </div>
+            <div class="flex justify-end gap-2 pt-2 border-t">
+              <button type="button" onclick="closeConfirmActionModal()" class="px-3 py-1.5 rounded-xl bg-slate-100 font-bold">Batal</button>
+              <button type="button" onclick="saveLinkedGoogleDriveFile()" class="px-4 py-1.5 rounded-xl bg-emerald-800 text-white font-extrabold">Simpan Tautan</button>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function saveLinkedGoogleDriveFile() {
+      const name = (document.getElementById('gdl-name')?.value || '').trim();
+      const rawUrl = (document.getElementById('gdl-url')?.value || '').trim();
+      const fileId = extractGoogleDriveFileId(rawUrl);
+      if (!name || !rawUrl) {
+        showToast('Nama file dan link Google Drive wajib diisi.', 'warn');
+        return;
+      }
+      const b = getCurrentBatch();
+      const gd = ensureGoogleDriveArchiveState();
+      gd.files[b.id].unshift({
+        id: `gdrive-link-${Date.now()}`,
+        driveFileId: fileId,
+        source: 'gdrive',
+        name,
+        type: 'Google Drive Link',
+        size: 'Cloud Drive',
+        date: new Date().toLocaleDateString('id-ID'),
+        webViewLink: rawUrl,
+        previewUrl: fileId ? `https://drive.google.com/file/d/${fileId}/preview` : rawUrl,
+        downloadUrl: fileId ? `https://drive.google.com/uc?export=download&id=${fileId}` : rawUrl
+      });
+      closeConfirmActionModal();
+      saveState();
+      renderCurrentTab();
+      showToast(`File "${name}" berhasil ditautkan ke Folder Manage.`);
+    }
+
+    async function uploadFileToBatchDriveFolder(event) {
       const file = event.target.files?.[0];
       if (!file) return;
+      const b = getCurrentBatch();
+      const gd = ensureGoogleDriveArchiveState();
+      const folderId = extractGoogleDriveFolderId(gd.batchFolders[b.id] || gd.rootFolderUrl);
+
+      if (gd.oauthToken && folderId) {
+        try {
+          const metadata = { name: file.name, parents: [folderId] };
+          const form = new FormData();
+          form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+          form.append('file', file);
+          const res = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,size,webViewLink,webContentLink', {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${gd.oauthToken}` },
+            body: form
+          });
+          const uploaded = await res.json();
+          if (!res.ok) throw new Error(uploaded?.error?.message || `HTTP ${res.status}`);
+          gd.files[b.id].unshift({
+            id: `gdrive-${uploaded.id}`,
+            driveFileId: uploaded.id,
+            source: 'gdrive',
+            name: uploaded.name || file.name,
+            type: 'Google Drive Upload',
+            size: `${Math.max(1, Math.round(file.size / 1024))} KB`,
+            date: new Date().toLocaleDateString('id-ID'),
+            webViewLink: uploaded.webViewLink || `https://drive.google.com/file/d/${uploaded.id}/view`,
+            previewUrl: `https://drive.google.com/file/d/${uploaded.id}/preview`,
+            downloadUrl: uploaded.webContentLink || `https://drive.google.com/uc?export=download&id=${uploaded.id}`
+          });
+          saveState();
+          renderCurrentTab();
+          showToast(`☁ File "${file.name}" berhasil di-upload langsung ke Google Drive!`);
+          return;
+        } catch (err) {
+          showToast('Upload langsung ke API Drive gagal, menyimpan ke arsip terenkripsi lokal: ' + err.message, 'warn');
+        }
+      }
+
       const reader = new FileReader();
       reader.onload = (e) => {
-        const b = getCurrentBatch();
-        const gd = ensureGoogleDriveArchiveState();
         gd.files[b.id].unshift({
           id: `gd-${Date.now()}`,
+          source: 'local_archive',
           name: file.name,
           type: 'Lampiran Kloter',
           size: `${Math.max(1, Math.round(file.size / 1024))} KB`,
@@ -4470,15 +3879,40 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       const gd = ensureGoogleDriveArchiveState();
       const f = (gd.files[b.id] || []).find(x => x.id === fileId);
       if (!f) return;
+      const modal = document.getElementById('doc-review-modal');
+      document.getElementById('doc-review-title').textContent = `👁 Pratinjau File — ${f.name}`;
+
+      if (f.previewUrl || f.webViewLink) {
+        const embedUrl = f.previewUrl || f.webViewLink;
+        document.getElementById('doc-review-body').innerHTML = `
+          <div class="space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-2 rounded-xl border">
+              <span class="font-bold text-slate-700">Pratinjau Terintegrasi Google Drive</span>
+              <div class="flex gap-1.5">
+                <a href="${f.webViewLink || embedUrl}" target="_blank" rel="noopener" class="px-3 py-1 rounded-lg bg-sky-700 text-white font-extrabold">↗ Buka di Tab Drive</a>
+                <a href="${f.downloadUrl || f.webViewLink}" target="_blank" rel="noopener" class="px-3 py-1 rounded-lg bg-emerald-800 text-white font-extrabold">⬇ Download</a>
+              </div>
+            </div>
+            <iframe src="${embedUrl}" class="w-full h-[70vh] rounded-xl border bg-white" allow="autoplay"></iframe>
+          </div>`;
+        modal.classList.remove('hidden');
+        return;
+      }
+
       if (f.dataUrl) {
-        const modal = document.getElementById('doc-review-modal');
-        document.getElementById('doc-review-title').textContent = `👁 Pratinjau File — ${f.name}`;
         document.getElementById('doc-review-body').innerHTML = f.dataUrl.startsWith('data:image')
-          ? `<img src="${f.dataUrl}" class="max-h-[70vh] mx-auto rounded-xl border" />`
+          ? `<div class="flex flex-col items-center gap-2"><img src="${f.dataUrl}" class="max-h-[70vh] mx-auto rounded-xl border" /><a href="${f.dataUrl}" download="${f.name}" class="px-4 py-1.5 rounded-xl bg-emerald-800 text-white font-extrabold">⬇ Download File</a></div>`
           : `<iframe src="${f.dataUrl}" class="w-full h-[70vh] rounded-xl border"></iframe>`;
         modal.classList.remove('hidden');
-      } else {
-        showToast(`Menampilkan ringkasan arsip ${f.name} (${b.title}).`);
+        return;
+      }
+
+      if (f.generator === 'manifest_excel' || f.generator === 'manifest_pdf') {
+        selectMainTab('manifest');
+        showToast(`Menampilkan data ${f.name}.`);
+      } else if (f.generator === 'siskopatuh_excel') {
+        selectMainTab('siskopatuh');
+        showToast(`Menampilkan data ${f.name}.`);
       }
     }
 
@@ -4490,12 +3924,27 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       if (f.generator === 'manifest_excel') { exportManifestExcel(); return; }
       if (f.generator === 'manifest_pdf') { exportManifestPdf(); return; }
       if (f.generator === 'siskopatuh_excel') { exportSiskopatuhExcel(); return; }
+      if (f.downloadUrl) {
+        window.open(f.downloadUrl, '_blank', 'noopener');
+        showToast(`Mengunduh "${f.name}" dari Google Drive...`);
+        return;
+      }
       if (f.dataUrl) {
         const a = document.createElement('a');
         a.href = f.dataUrl;
         a.download = f.name;
         a.click();
+        showToast(`File "${f.name}" berhasil diunduh.`);
       }
+    }
+
+    function removeArchivedDriveFile(fileId) {
+      const b = getCurrentBatch();
+      const gd = ensureGoogleDriveArchiveState();
+      gd.files[b.id] = (gd.files[b.id] || []).filter(x => x.id !== fileId);
+      saveState();
+      renderCurrentTab();
+      showToast('File dihapus dari daftar arsip kloter.');
     }
 
     // =========================================================================
@@ -5072,12 +4521,12 @@ compatibility_date = "2026-08-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "tanur-ops-db"
-database_id = "10a06de0-fb6b-460f-aa0f-d4065facdddc"
+database_id = "ISI_DENGAN_D1_DATABASE_ID_ANDA"
 migrations_dir = "migrations"
 
 [[kv_namespaces]]
 binding = "TANUR_KV"
-id = "67ece39bb207460b9892cf7911eb63f4"`;
+id = "ISI_DENGAN_KV_NAMESPACE_ID_ANDA"`;
 
       return `
         <div class="space-y-4 text-xs">
@@ -5207,7 +4656,7 @@ id = "67ece39bb207460b9892cf7911eb63f4"`;
     }
 
     function downloadWranglerTomlFile() {
-      const toml = `name = "tanur-ops"\npages_build_output_dir = "dist"\ncompatibility_date = "2026-08-01"\n\n[[d1_databases]]\nbinding = "DB"\ndatabase_name = "tanur-ops-db"\ndatabase_id = "10a06de0-fb6b-460f-aa0f-d4065facdddc"\nmigrations_dir = "migrations"\n\n[[kv_namespaces]]\nbinding = "TANUR_KV"\nid = "67ece39bb207460b9892cf7911eb63f4"\n`;
+      const toml = `name = "tanur-ops"\npages_build_output_dir = "dist"\ncompatibility_date = "2026-08-01"\n\n[[d1_databases]]\nbinding = "DB"\ndatabase_name = "tanur-ops-db"\ndatabase_id = "REPLACE_WITH_YOUR_D1_ID"\nmigrations_dir = "migrations"\n\n[[kv_namespaces]]\nbinding = "TANUR_KV"\nid = "REPLACE_WITH_YOUR_KV_ID"\n`;
       triggerBlobFileDownload(new Blob([toml], { type: 'text/plain' }), 'wrangler.toml');
       showToast('File wrangler.toml (D1 + KV) berhasil diunduh.');
     }
@@ -5907,5 +5356,5 @@ id = "67ece39bb207460b9892cf7911eb63f4"`;
       }, 15000);
     };
   </script>
-
-</body></html>
+</body>
+</html>

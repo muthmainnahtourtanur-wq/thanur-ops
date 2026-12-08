@@ -11,6 +11,3 @@ migrations_dir = "migrations"
 [[kv_namespaces]]
 binding = "TANUR_KV"
 id = "67ece39bb207460b9892cf7911eb63f4"
-
-# Jalankan build & deploy sesuai struktur Tanur Ops:
-npm run build && npx wrangler pages deploy dist --project-name=tanur-ops

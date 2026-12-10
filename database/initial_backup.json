@@ -1,5 +1,5 @@
 {
-  "exportedAt": "2026-12-10T08:43:52.784Z",
+  "exportedAt": "2026-12-10T10:15:04.620Z",
   "databaseSchema": [
     {
       "table": "users",
@@ -336,15 +336,8 @@
     ],
     "auditLogs": [
       {
-        "id": "aud-1796890968188-h4i",
-        "time": "10/12/2026, 15.22.48",
-        "actor": "Super Admin Tanur (Super Admin)",
-        "module": "Deployment",
-        "detail": "Mengunduh paket deployment produksi + struktur modul & database (.ZIP)"
-      },
-      {
         "id": "aud-init",
-        "time": "10/12/2026, 15.21.45",
+        "time": "10/12/2026, 16.49.50",
         "actor": "Super Admin Tanur (Super Admin)",
         "module": "Sistem",
         "detail": "Inisialisasi sesi operasional kloter UMRAH-08AGS26-GA"

@@ -1,0 +1,1146 @@
+{
+  "exportedAt": "2026-12-10T08:43:52.784Z",
+  "databaseSchema": [
+    {
+      "table": "users",
+      "module": "Manajemen User & RBAC",
+      "pk": "id (UUID)",
+      "fks": [],
+      "columns": [
+        "id UUID PK",
+        "username VARCHAR(64) UNIQUE",
+        "password_hash VARCHAR(255)",
+        "full_name VARCHAR(140)",
+        "role ENUM(SUPER_ADMIN, TOUR_LEADER, PETUGAS_HANDLING, PETUGAS_SCAN)",
+        "allowed_modules JSONB",
+        "created_at TIMESTAMP"
+      ]
+    },
+    {
+      "table": "departure_batches",
+      "module": "Manifest & Kloter",
+      "pk": "id (UUID)",
+      "fks": [
+        "lead_tour_leader_id -> users.id"
+      ],
+      "columns": [
+        "id UUID PK",
+        "code VARCHAR(64) UNIQUE",
+        "title VARCHAR(200)",
+        "departure_date VARCHAR(20)",
+        "airline VARCHAR(120)",
+        "return_airline VARCHAR(120)",
+        "hotel_madinah VARCHAR(120)",
+        "hotel_makkah VARCHAR(120)",
+        "drive_folder_id VARCHAR(128)"
+      ]
+    },
+    {
+      "table": "pilgrims",
+      "module": "Manifest Jamaah",
+      "pk": "id (UUID)",
+      "fks": [
+        "batch_id -> departure_batches.id"
+      ],
+      "columns": [
+        "id UUID PK",
+        "batch_id UUID FK",
+        "no_urut INT",
+        "md VARCHAR(60)",
+        "nama VARCHAR(160)",
+        "paket VARCHAR(30)",
+        "gender VARCHAR(4)",
+        "tempat_lahir VARCHAR(80)",
+        "tgl_lahir VARCHAR(16)",
+        "paspor_no VARCHAR(32)",
+        "issue_office VARCHAR(80)",
+        "issue_date VARCHAR(16)",
+        "expired VARCHAR(16)",
+        "hubungan_keluarga VARCHAR(40)",
+        "is_seat_open BOOLEAN"
+      ]
+    },
+    {
+      "table": "bus_groups",
+      "module": "Grup Bus",
+      "pk": "id (UUID)",
+      "fks": [
+        "batch_id -> departure_batches.id"
+      ],
+      "columns": [
+        "id UUID PK",
+        "batch_id UUID FK",
+        "bus_name VARCHAR(120)",
+        "member_pilgrim_ids JSONB"
+      ]
+    },
+    {
+      "table": "hotel_rooms",
+      "module": "Roomlist Multi-Hotel",
+      "pk": "id (UUID)",
+      "fks": [
+        "batch_id -> departure_batches.id"
+      ],
+      "columns": [
+        "id UUID PK",
+        "batch_id UUID FK",
+        "region VARCHAR(32)",
+        "hotel_name VARCHAR(140)",
+        "date_range VARCHAR(64)",
+        "room_type ENUM(Quint, Quad, Triple, Double, Single)",
+        "room_no VARCHAR(24)",
+        "occupant_ids JSONB",
+        "include_muthowif BOOLEAN",
+        "remark TEXT"
+      ]
+    },
+    {
+      "table": "checkpoint_attendances",
+      "module": "Absensi Checkpoint",
+      "pk": "id (UUID)",
+      "fks": [
+        "batch_id -> departure_batches.id",
+        "pilgrim_id -> pilgrims.id"
+      ],
+      "columns": [
+        "id UUID PK",
+        "batch_id UUID FK",
+        "pilgrim_id UUID FK",
+        "checkpoint_name VARCHAR(140)",
+        "is_present BOOLEAN",
+        "checked_at TIMESTAMP"
+      ]
+    },
+    {
+      "table": "baggage_tags",
+      "module": "Pendaftaran Barang",
+      "pk": "id (UUID)",
+      "fks": [
+        "pilgrim_id -> pilgrims.id"
+      ],
+      "columns": [
+        "id UUID PK",
+        "pilgrim_id UUID FK",
+        "tag_code VARCHAR(64) UNIQUE",
+        "item_type VARCHAR(100)",
+        "phase ENUM(BERANGKAT, PULANG)",
+        "last_checkpoint VARCHAR(140)",
+        "is_lost BOOLEAN"
+      ]
+    },
+    {
+      "table": "baggage_scan_events",
+      "module": "Scan Barcode QR",
+      "pk": "id (UUID)",
+      "fks": [
+        "baggage_tag_id -> baggage_tags.id",
+        "scanned_by -> users.id"
+      ],
+      "columns": [
+        "id UUID PK",
+        "baggage_tag_id UUID FK",
+        "phase VARCHAR(16)",
+        "checkpoint VARCHAR(140)",
+        "scanned_by UUID FK",
+        "scanned_at TIMESTAMP"
+      ]
+    },
+    {
+      "table": "pilgrim_documents",
+      "module": "Scan & Review + Folder Manage",
+      "pk": "id (UUID)",
+      "fks": [
+        "pilgrim_id -> pilgrims.id"
+      ],
+      "columns": [
+        "id UUID PK",
+        "pilgrim_id UUID FK",
+        "doc_slot ENUM(pasporHal1, pasporHal2, ktp, kk, pasFoto)",
+        "drive_subfolder VARCHAR(32)",
+        "file_name VARCHAR(180)",
+        "mime_type VARCHAR(64)",
+        "saved_to_drive BOOLEAN"
+      ]
+    },
+    {
+      "table": "master_references",
+      "module": "Pengaturan Master DB",
+      "pk": "id (UUID)",
+      "fks": [],
+      "columns": [
+        "id UUID PK",
+        "category ENUM(MASKAPAI, HOTEL, CHECKPOINT, BARANG)",
+        "region VARCHAR(32)",
+        "label VARCHAR(160)",
+        "is_active BOOLEAN"
+      ]
+    },
+    {
+      "table": "audit_logs",
+      "module": "Audit Logs",
+      "pk": "id (UUID)",
+      "fks": [
+        "actor_user_id -> users.id"
+      ],
+      "columns": [
+        "id UUID PK",
+        "actor_user_id UUID FK",
+        "actor_label VARCHAR(120)",
+        "module VARCHAR(64)",
+        "detail TEXT",
+        "created_at TIMESTAMP"
+      ]
+    }
+  ],
+  "state": {
+    "currentBatchId": "batch-2026-08-08",
+    "activeTab": "barang",
+    "activeSettingsSubTab": "maskapai",
+    "sidebarMode": "full",
+    "navHidden": false,
+    "sidebarSearchQuery": "",
+    "isAuthenticated": true,
+    "activeUserId": "usr-admin",
+    "airlines": [
+      "Garuda Indonesia (GA 980)",
+      "Saudia Airlines (SV 819)",
+      "Lion Air (JT 104)",
+      "Batik Air (ID 7105)",
+      "Citilink (QG 620)",
+      "flynas (XY 520)",
+      "Emirates (EK 359)",
+      "Qatar Airways (QR 957)",
+      "Turkish Airlines (TK 57)"
+    ],
+    "hotels": [
+      {
+        "region": "Mekkah",
+        "name": "Pullman Zamzam Makkah"
+      },
+      {
+        "region": "Mekkah",
+        "name": "Swissotel Al Maqam Makkah"
+      },
+      {
+        "region": "Mekkah",
+        "name": "Marsa Al Jariah / Setaraf"
+      },
+      {
+        "region": "Mekkah",
+        "name": "Anjum Hotel Makkah"
+      },
+      {
+        "region": "Madinah",
+        "name": "Al Haram Hotel Madinah"
+      },
+      {
+        "region": "Madinah",
+        "name": "Crowne Plaza Madinah"
+      },
+      {
+        "region": "Madinah",
+        "name": "Pullman Zamzam Madinah"
+      },
+      {
+        "region": "Saudi",
+        "name": "Centro Shaheen Jeddah"
+      },
+      {
+        "region": "Turki",
+        "name": "Ramada Plaza Istanbul City Center"
+      },
+      {
+        "region": "Aqso",
+        "name": "Grand Park Hotel Jerusalem"
+      },
+      {
+        "region": "Dubai",
+        "name": "Millennium Plaza Downtown Dubai"
+      }
+    ],
+    "checkpoints": [
+      "Bandara CGK Terminal 3 — Gate Keberangkatan",
+      "Bus 01 / Armada Rombongan",
+      "Hotel Madinah — Lobi Check-in",
+      "Hotel Makkah — Lobi Check-in",
+      "Bandara Jeddah (JED) — Kepulangan"
+    ],
+    "itemTypes": [
+      "Koper Bagasi 23kg",
+      "Koper Kabin 7kg",
+      "Air Zamzam 5L (Pulang)",
+      "Kardus Oleh-Oleh Tambahan",
+      "Kursi Roda / Alat Bantu"
+    ],
+    "googleDriveUrl": "https://drive.google.com/drive/folders/1d4LB_pYzq9GnESoBTu8S9URbFpTKPoo6?usp=drive_link",
+    "users": [
+      {
+        "id": "usr-admin",
+        "name": "Super Admin Tanur",
+        "username": "admin.tanur",
+        "password": "123",
+        "role": "Super Admin",
+        "allowed": [
+          "manifest",
+          "grup",
+          "roomlist",
+          "absensi",
+          "barang",
+          "scanner",
+          "dokumen",
+          "siskopatuh",
+          "folders",
+          "audit",
+          "users",
+          "settings"
+        ]
+      },
+      {
+        "id": "usr-tl",
+        "name": "Ust. Ahmad Fauzi (TL)",
+        "username": "tl.fauzi",
+        "password": "123",
+        "role": "Tour Leader",
+        "allowed": [
+          "manifest",
+          "grup",
+          "roomlist",
+          "absensi",
+          "dokumen",
+          "folders"
+        ]
+      },
+      {
+        "id": "usr-handling",
+        "name": "Petugas Handling CGK",
+        "username": "handling.cgk",
+        "password": "123",
+        "role": "Petugas Handling",
+        "allowed": [
+          "absensi",
+          "barang",
+          "scanner"
+        ]
+      },
+      {
+        "id": "usr-scan",
+        "name": "Petugas Scan Bagasi",
+        "username": "scan.bagasi",
+        "password": "123",
+        "role": "Petugas Scan",
+        "allowed": [
+          "barang",
+          "scanner"
+        ]
+      }
+    ],
+    "auditLogs": [
+      {
+        "id": "aud-1796890968188-h4i",
+        "time": "10/12/2026, 15.22.48",
+        "actor": "Super Admin Tanur (Super Admin)",
+        "module": "Deployment",
+        "detail": "Mengunduh paket deployment produksi + struktur modul & database (.ZIP)"
+      },
+      {
+        "id": "aud-init",
+        "time": "10/12/2026, 15.21.45",
+        "actor": "Super Admin Tanur (Super Admin)",
+        "module": "Sistem",
+        "detail": "Inisialisasi sesi operasional kloter UMRAH-08AGS26-GA"
+      }
+    ],
+    "batches": [
+      {
+        "id": "batch-2026-08-08",
+        "code": "UMRAH-08AGS26-GA",
+        "title": "KEBERANGKATAN 08 AGUSTUS 2026 — GARUDA INDONESIA (CGK - JED)",
+        "departureDate": "08/08/2026",
+        "airline": "Garuda Indonesia (GA 980)",
+        "returnAirline": "Garuda Indonesia (GA 981)",
+        "hotelMadinah": "Al Haram Hotel Madinah",
+        "hotelMakkah": "Pullman Zamzam Makkah",
+        "activeCheckpoint": "Bandara CGK Terminal 3 — Gate Keberangkatan",
+        "activeAttendanceCheckpoint": "Bandara CGK Terminal 3 — Gate Keberangkatan",
+        "activeHotelId": "batch-2026-08-08-h-mad",
+        "jamaah": [
+          {
+            "id": "p-01",
+            "md": "TL",
+            "nama": "UST. AHMAD FAUZI",
+            "paket": "gold",
+            "gender": "M",
+            "tempatLahir": "JAKARTA",
+            "tglLahir": "14/05/1982",
+            "paspor": "E1234561",
+            "issueOffice": "JAKARTA BARAT",
+            "issueDate": "10/01/2023",
+            "expired": "10/01/2028",
+            "hubunganKeluarga": "TOUR LEADER",
+            "hadir": true,
+            "attendanceByCheckpoint": {
+              "Bandara CGK Terminal 3 — Gate Keberangkatan": true,
+              "Bus 01 / Armada Rombongan": true
+            },
+            "baggageTags": [
+              {
+                "tagId": "TMR-2608-01A",
+                "type": "Koper Bagasi 23kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara CGK Terminal 3 — Gate Keberangkatan",
+                "isLost": false
+              }
+            ],
+            "docs": {
+              "pasporHal1": {
+                "name": "PASPOR1_UST._AHMAD_FAUZI.jpg",
+                "type": "image/jpeg",
+                "size": "340 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "Paspor"
+              },
+              "pasporHal2": {
+                "name": "PASPOR2_UST._AHMAD_FAUZI.jpg",
+                "type": "image/jpeg",
+                "size": "310 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "Paspor"
+              },
+              "ktp": {
+                "name": "KTP_UST._AHMAD_FAUZI.jpg",
+                "type": "image/jpeg",
+                "size": "215 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "KTP"
+              },
+              "kk": {
+                "name": "KK_UST._AHMAD_FAUZI.pdf",
+                "type": "application/pdf",
+                "size": "480 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "KK"
+              },
+              "pasFoto": {
+                "name": "FOTO4X6_UST._AHMAD_FAUZI.jpg",
+                "type": "image/jpeg",
+                "size": "180 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "Pas Foto"
+              }
+            }
+          },
+          {
+            "id": "p-02",
+            "md": "MD-01",
+            "nama": "H. BUDI SANTOSO",
+            "paket": "gold",
+            "gender": "M",
+            "tempatLahir": "BANDUNG",
+            "tglLahir": "22/08/1970",
+            "paspor": "E1234562",
+            "issueOffice": "BANDUNG",
+            "issueDate": "15/02/2023",
+            "expired": "15/02/2028",
+            "hubunganKeluarga": "KEPALA KELUARGA",
+            "hadir": true,
+            "attendanceByCheckpoint": {
+              "Bandara CGK Terminal 3 — Gate Keberangkatan": true,
+              "Bus 01 / Armada Rombongan": true
+            },
+            "baggageTags": [
+              {
+                "tagId": "TMR-2608-02A",
+                "type": "Koper Bagasi 23kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara CGK Terminal 3 — Gate Keberangkatan",
+                "isLost": false
+              }
+            ],
+            "docs": {
+              "pasporHal1": {
+                "name": "PASPOR1_H._BUDI_SANTOSO.jpg",
+                "type": "image/jpeg",
+                "size": "340 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "Paspor"
+              },
+              "pasporHal2": {
+                "name": "PASPOR2_H._BUDI_SANTOSO.jpg",
+                "type": "image/jpeg",
+                "size": "310 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "Paspor"
+              },
+              "ktp": {
+                "name": "KTP_H._BUDI_SANTOSO.jpg",
+                "type": "image/jpeg",
+                "size": "215 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "KTP"
+              },
+              "kk": {
+                "name": "KK_H._BUDI_SANTOSO.pdf",
+                "type": "application/pdf",
+                "size": "480 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "KK"
+              },
+              "pasFoto": {
+                "name": "FOTO4X6_H._BUDI_SANTOSO.jpg",
+                "type": "image/jpeg",
+                "size": "180 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "Pas Foto"
+              }
+            }
+          },
+          {
+            "id": "p-03",
+            "md": "MD-01",
+            "nama": "HJ. SITI AMINAH",
+            "paket": "gold",
+            "gender": "F",
+            "tempatLahir": "BANDUNG",
+            "tglLahir": "03/11/1974",
+            "paspor": "E1234563",
+            "issueOffice": "BANDUNG",
+            "issueDate": "15/02/2023",
+            "expired": "15/02/2028",
+            "hubunganKeluarga": "ISTRI",
+            "hadir": true,
+            "attendanceByCheckpoint": {
+              "Bandara CGK Terminal 3 — Gate Keberangkatan": true,
+              "Bus 01 / Armada Rombongan": true
+            },
+            "baggageTags": [
+              {
+                "tagId": "TMR-2608-03A",
+                "type": "Koper Bagasi 23kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara CGK Terminal 3 — Gate Keberangkatan",
+                "isLost": false
+              }
+            ],
+            "docs": {
+              "pasporHal1": {
+                "name": "PASPOR1_HJ._SITI_AMINAH.jpg",
+                "type": "image/jpeg",
+                "size": "340 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "Paspor"
+              },
+              "pasporHal2": {
+                "name": "PASPOR2_HJ._SITI_AMINAH.jpg",
+                "type": "image/jpeg",
+                "size": "310 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "Paspor"
+              },
+              "ktp": {
+                "name": "KTP_HJ._SITI_AMINAH.jpg",
+                "type": "image/jpeg",
+                "size": "215 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "KTP"
+              },
+              "kk": {
+                "name": "KK_HJ._SITI_AMINAH.pdf",
+                "type": "application/pdf",
+                "size": "480 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "KK"
+              },
+              "pasFoto": {
+                "name": "FOTO4X6_HJ._SITI_AMINAH.jpg",
+                "type": "image/jpeg",
+                "size": "180 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "Pas Foto"
+              }
+            }
+          },
+          {
+            "id": "p-04",
+            "md": "MD-01",
+            "nama": "MUHAMMAD RIZKI SANTOSO",
+            "paket": "gold",
+            "gender": "M",
+            "tempatLahir": "BANDUNG",
+            "tglLahir": "19/04/2004",
+            "paspor": "E1234564",
+            "issueOffice": "BANDUNG",
+            "issueDate": "16/02/2023",
+            "expired": "16/02/2028",
+            "hubunganKeluarga": "ANAK",
+            "hadir": true,
+            "attendanceByCheckpoint": {
+              "Bandara CGK Terminal 3 — Gate Keberangkatan": true,
+              "Bus 01 / Armada Rombongan": true
+            },
+            "baggageTags": [
+              {
+                "tagId": "TMR-2608-04A",
+                "type": "Koper Bagasi 23kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara CGK Terminal 3 — Gate Keberangkatan",
+                "isLost": false
+              }
+            ],
+            "docs": {
+              "pasporHal1": {
+                "name": "PASPOR1_MUHAMMAD_RIZKI_SANTOSO.jpg",
+                "type": "image/jpeg",
+                "size": "340 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "Paspor"
+              },
+              "pasporHal2": {
+                "name": "PASPOR2_MUHAMMAD_RIZKI_SANTOSO.jpg",
+                "type": "image/jpeg",
+                "size": "310 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "Paspor"
+              },
+              "ktp": {
+                "name": "KTP_MUHAMMAD_RIZKI_SANTOSO.jpg",
+                "type": "image/jpeg",
+                "size": "215 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "KTP"
+              },
+              "kk": {
+                "name": "KK_MUHAMMAD_RIZKI_SANTOSO.pdf",
+                "type": "application/pdf",
+                "size": "480 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "KK"
+              },
+              "pasFoto": {
+                "name": "FOTO4X6_MUHAMMAD_RIZKI_SANTOSO.jpg",
+                "type": "image/jpeg",
+                "size": "180 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "Pas Foto"
+              }
+            }
+          },
+          {
+            "id": "p-05",
+            "md": "MD-02",
+            "nama": "DRS. HENDRA WIJAYA",
+            "paket": "silver",
+            "gender": "M",
+            "tempatLahir": "SURABAYA",
+            "tglLahir": "11/03/1965",
+            "paspor": "E1234565",
+            "issueOffice": "SURABAYA",
+            "issueDate": "05/03/2023",
+            "expired": "05/03/2028",
+            "hubunganKeluarga": "SUAMI",
+            "hadir": true,
+            "attendanceByCheckpoint": {
+              "Bandara CGK Terminal 3 — Gate Keberangkatan": true,
+              "Bus 01 / Armada Rombongan": true
+            },
+            "baggageTags": [
+              {
+                "tagId": "TMR-2608-05A",
+                "type": "Koper Bagasi 23kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara CGK Terminal 3 — Gate Keberangkatan",
+                "isLost": false
+              }
+            ],
+            "docs": {}
+          },
+          {
+            "id": "p-06",
+            "md": "MD-02",
+            "nama": "RATNA DEWI KUSUMA",
+            "paket": "silver",
+            "gender": "F",
+            "tempatLahir": "SURABAYA",
+            "tglLahir": "27/09/1968",
+            "paspor": "E1234566",
+            "issueOffice": "SURABAYA",
+            "issueDate": "05/03/2023",
+            "expired": "05/03/2028",
+            "hubunganKeluarga": "ISTRI",
+            "hadir": true,
+            "attendanceByCheckpoint": {
+              "Bandara CGK Terminal 3 — Gate Keberangkatan": true,
+              "Bus 01 / Armada Rombongan": true
+            },
+            "baggageTags": [
+              {
+                "tagId": "TMR-2608-06A",
+                "type": "Koper Bagasi 23kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara CGK Terminal 3 — Gate Keberangkatan",
+                "isLost": false
+              }
+            ],
+            "docs": {}
+          },
+          {
+            "id": "p-07",
+            "md": "MD-03",
+            "nama": "NURUL HIDAYAH",
+            "paket": "bronze",
+            "gender": "F",
+            "tempatLahir": "SEMARANG",
+            "tglLahir": "09/07/1988",
+            "paspor": "E1234567",
+            "issueOffice": "SEMARANG",
+            "issueDate": "12/04/2023",
+            "expired": "12/04/2028",
+            "hubunganKeluarga": "JAMAAH",
+            "hadir": true,
+            "attendanceByCheckpoint": {
+              "Bandara CGK Terminal 3 — Gate Keberangkatan": true,
+              "Bus 01 / Armada Rombongan": true
+            },
+            "baggageTags": [
+              {
+                "tagId": "TMR-2608-07A",
+                "type": "Koper Bagasi 23kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara CGK Terminal 3 — Gate Keberangkatan",
+                "isLost": false
+              }
+            ],
+            "docs": {}
+          },
+          {
+            "id": "p-08",
+            "md": "MD-03",
+            "nama": "DEWI SARTIKA",
+            "paket": "bronze",
+            "gender": "F",
+            "tempatLahir": "YOGYAKARTA",
+            "tglLahir": "30/01/1991",
+            "paspor": "E1234568",
+            "issueOffice": "YOGYAKARTA",
+            "issueDate": "18/04/2023",
+            "expired": "18/04/2028",
+            "hubunganKeluarga": "SAUDARA",
+            "hadir": true,
+            "attendanceByCheckpoint": {
+              "Bandara CGK Terminal 3 — Gate Keberangkatan": true,
+              "Bus 01 / Armada Rombongan": true
+            },
+            "baggageTags": [
+              {
+                "tagId": "TMR-2608-08A",
+                "type": "Koper Bagasi 23kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara CGK Terminal 3 — Gate Keberangkatan",
+                "isLost": false
+              }
+            ],
+            "docs": {}
+          },
+          {
+            "id": "p-09",
+            "md": "MD-04",
+            "nama": "IR. BAMBANG SUDARSONO",
+            "paket": "gold",
+            "gender": "M",
+            "tempatLahir": "MALANG",
+            "tglLahir": "17/06/1960",
+            "paspor": "E1234569",
+            "issueOffice": "MALANG",
+            "issueDate": "20/05/2023",
+            "expired": "20/05/2028",
+            "hubunganKeluarga": "SUAMI",
+            "hadir": true,
+            "attendanceByCheckpoint": {
+              "Bandara CGK Terminal 3 — Gate Keberangkatan": true,
+              "Bus 01 / Armada Rombongan": true
+            },
+            "baggageTags": [
+              {
+                "tagId": "TMR-2608-09A",
+                "type": "Koper Bagasi 23kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara CGK Terminal 3 — Gate Keberangkatan",
+                "isLost": false
+              }
+            ],
+            "docs": {}
+          },
+          {
+            "id": "p-10",
+            "md": "MD-04",
+            "nama": "SRI WAHYUNI",
+            "paket": "gold",
+            "gender": "F",
+            "tempatLahir": "MALANG",
+            "tglLahir": "25/12/1963",
+            "paspor": "E1234570",
+            "issueOffice": "MALANG",
+            "issueDate": "20/05/2023",
+            "expired": "20/05/2028",
+            "hubunganKeluarga": "ISTRI",
+            "hadir": true,
+            "attendanceByCheckpoint": {
+              "Bandara CGK Terminal 3 — Gate Keberangkatan": true,
+              "Bus 01 / Armada Rombongan": true
+            },
+            "baggageTags": [
+              {
+                "tagId": "TMR-2608-10A",
+                "type": "Koper Bagasi 23kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara CGK Terminal 3 — Gate Keberangkatan",
+                "isLost": false
+              }
+            ],
+            "docs": {}
+          },
+          {
+            "id": "p-11",
+            "md": "MD-05",
+            "nama": "AHMAD ZAKI MUBAROK",
+            "paket": "silver",
+            "gender": "M",
+            "tempatLahir": "BEKASI",
+            "tglLahir": "04/02/1995",
+            "paspor": "E1234571",
+            "issueOffice": "BEKASI",
+            "issueDate": "01/06/2023",
+            "expired": "01/06/2028",
+            "hubunganKeluarga": "JAMAAH",
+            "hadir": true,
+            "attendanceByCheckpoint": {
+              "Bandara CGK Terminal 3 — Gate Keberangkatan": true,
+              "Bus 01 / Armada Rombongan": false
+            },
+            "baggageTags": [
+              {
+                "tagId": "TMR-2608-11A",
+                "type": "Koper Bagasi 23kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara CGK Terminal 3 — Gate Keberangkatan",
+                "isLost": false
+              }
+            ],
+            "docs": {}
+          },
+          {
+            "id": "p-12",
+            "md": "MD-05",
+            "nama": "FATIMAH AZZAHRA",
+            "paket": "silver",
+            "gender": "F",
+            "tempatLahir": "DEPOK",
+            "tglLahir": "14/08/1997",
+            "paspor": "E1234572",
+            "issueOffice": "DEPOK",
+            "issueDate": "03/06/2023",
+            "expired": "03/06/2028",
+            "hubunganKeluarga": "ISTRI",
+            "hadir": true,
+            "attendanceByCheckpoint": {
+              "Bandara CGK Terminal 3 — Gate Keberangkatan": true,
+              "Bus 01 / Armada Rombongan": false
+            },
+            "baggageTags": [
+              {
+                "tagId": "TMR-2608-12A",
+                "type": "Koper Bagasi 23kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara CGK Terminal 3 — Gate Keberangkatan",
+                "isLost": false
+              }
+            ],
+            "docs": {}
+          },
+          {
+            "id": "p-13",
+            "md": "MD-06",
+            "nama": "H. SYAMSUL ARIFIN",
+            "paket": "bronze",
+            "gender": "M",
+            "tempatLahir": "MEDAN",
+            "tglLahir": "21/10/1958",
+            "paspor": "E1234573",
+            "issueOffice": "MEDAN",
+            "issueDate": "11/07/2023",
+            "expired": "11/07/2028",
+            "hubunganKeluarga": "ORANG TUA",
+            "hadir": false,
+            "attendanceByCheckpoint": {
+              "Bandara CGK Terminal 3 — Gate Keberangkatan": false,
+              "Bus 01 / Armada Rombongan": false
+            },
+            "baggageTags": [
+              {
+                "tagId": "TMR-2608-13A",
+                "type": "Koper Bagasi 23kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara CGK Terminal 3 — Gate Keberangkatan",
+                "isLost": false
+              }
+            ],
+            "docs": {}
+          },
+          {
+            "id": "p-14",
+            "md": "MD-06",
+            "nama": "HJ. MARLINA LUBIS",
+            "paket": "bronze",
+            "gender": "F",
+            "tempatLahir": "MEDAN",
+            "tglLahir": "06/04/1962",
+            "paspor": "E1234574",
+            "issueOffice": "MEDAN",
+            "issueDate": "11/07/2023",
+            "expired": "11/07/2028",
+            "hubunganKeluarga": "ORANG TUA",
+            "hadir": false,
+            "attendanceByCheckpoint": {
+              "Bandara CGK Terminal 3 — Gate Keberangkatan": false,
+              "Bus 01 / Armada Rombongan": false
+            },
+            "baggageTags": [
+              {
+                "tagId": "TMR-2608-14A",
+                "type": "Koper Bagasi 23kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara CGK Terminal 3 — Gate Keberangkatan",
+                "isLost": false
+              }
+            ],
+            "docs": {}
+          },
+          {
+            "id": "p-15",
+            "md": "MD-07",
+            "nama": "ANDI PRATAMA PUTRA",
+            "paket": "bronze",
+            "gender": "M",
+            "tempatLahir": "MAKASSAR",
+            "tglLahir": "12/09/1989",
+            "paspor": "NIK-7371091209890001",
+            "issueOffice": "",
+            "issueDate": "",
+            "expired": "",
+            "hubunganKeluarga": "JAMAAH",
+            "hadir": false,
+            "attendanceByCheckpoint": {
+              "Bandara CGK Terminal 3 — Gate Keberangkatan": false,
+              "Bus 01 / Armada Rombongan": false
+            },
+            "baggageTags": [
+              {
+                "tagId": "TMR-2608-15A",
+                "type": "Koper Bagasi 23kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara CGK Terminal 3 — Gate Keberangkatan",
+                "isLost": false
+              }
+            ],
+            "docs": {}
+          },
+          {
+            "id": "p-16",
+            "md": "MD-07",
+            "nama": "RINA KARTIKA SARI",
+            "paket": "bronze",
+            "gender": "F",
+            "tempatLahir": "BOGOR",
+            "tglLahir": "29/03/1993",
+            "paspor": "E1234576",
+            "issueOffice": "BOGOR",
+            "issueDate": "19/08/2023",
+            "expired": "19/08/2028",
+            "hubunganKeluarga": "JAMAAH",
+            "hadir": false,
+            "attendanceByCheckpoint": {
+              "Bandara CGK Terminal 3 — Gate Keberangkatan": false,
+              "Bus 01 / Armada Rombongan": false
+            },
+            "baggageTags": [
+              {
+                "tagId": "TMR-2608-16A",
+                "type": "Koper Bagasi 23kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara CGK Terminal 3 — Gate Keberangkatan",
+                "isLost": false
+              }
+            ],
+            "docs": {}
+          }
+        ],
+        "busGroups": [
+          {
+            "id": "bus-1",
+            "name": "BUS 01 — ROMBONGAN UTAMA",
+            "memberIds": [
+              "p-01",
+              "p-02",
+              "p-03",
+              "p-04",
+              "p-05",
+              "p-06",
+              "p-07",
+              "p-08",
+              "p-09",
+              "p-10",
+              "p-11",
+              "p-12"
+            ]
+          }
+        ],
+        "hotelList": [
+          {
+            "id": "batch-2026-08-08-h-mad",
+            "region": "MADINAH",
+            "name": "Al Haram Hotel Madinah",
+            "dateRange": "Tgl. 08 - 11 Ags 2026 (3N)",
+            "includeMuthowif": true,
+            "rooms": [
+              {
+                "id": "rm-mad-1",
+                "type": "Quad",
+                "roomNo": "401",
+                "remark": "Lantai 4",
+                "occupantIds": [
+                  "p-01",
+                  "p-02",
+                  "p-04",
+                  "p-05"
+                ]
+              },
+              {
+                "id": "rm-mad-2",
+                "type": "Quad",
+                "roomNo": "402",
+                "remark": "Lantai 4",
+                "occupantIds": [
+                  "p-03",
+                  "p-06",
+                  "p-07",
+                  "p-08"
+                ]
+              },
+              {
+                "id": "rm-mad-3",
+                "type": "Quad",
+                "roomNo": "403",
+                "remark": "",
+                "occupantIds": [
+                  "p-09",
+                  "p-11",
+                  "p-13",
+                  "p-15"
+                ]
+              },
+              {
+                "id": "rm-mad-4",
+                "type": "Quad",
+                "roomNo": "404",
+                "remark": "",
+                "occupantIds": [
+                  "p-10",
+                  "p-12",
+                  "p-14",
+                  "p-16"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "batch-2026-08-08-h-mek",
+            "region": "MEKAH",
+            "name": "Pullman Zamzam Makkah",
+            "dateRange": "Tgl. 11 - 18 Ags 2026 (7N)",
+            "includeMuthowif": true,
+            "rooms": [
+              {
+                "id": "rm-mek-1",
+                "type": "Quad",
+                "roomNo": "1201",
+                "remark": "Tower Zamzam",
+                "occupantIds": [
+                  "p-01",
+                  "p-02",
+                  "p-04",
+                  "p-05"
+                ]
+              },
+              {
+                "id": "rm-mek-2",
+                "type": "Quad",
+                "roomNo": "1202",
+                "remark": "Tower Zamzam",
+                "occupantIds": [
+                  "p-03",
+                  "p-06",
+                  "p-07",
+                  "p-08"
+                ]
+              },
+              {
+                "id": "rm-mek-3",
+                "type": "Quad",
+                "roomNo": "1203",
+                "remark": "",
+                "occupantIds": [
+                  "p-09",
+                  "p-11",
+                  "p-13",
+                  "p-15"
+                ]
+              },
+              {
+                "id": "rm-mek-4",
+                "type": "Quad",
+                "roomNo": "1204",
+                "remark": "",
+                "occupantIds": [
+                  "p-10",
+                  "p-12",
+                  "p-14",
+                  "p-16"
+                ]
+              }
+            ]
+          }
+        ],
+        "scanLogs": [
+          {
+            "id": "sc-init-1",
+            "time": "08:15:10",
+            "tagId": "TMR-2608-01A",
+            "pilgrimName": "UST. AHMAD FAUZI",
+            "checkpoint": "Bandara CGK Terminal 3 — Gate Keberangkatan",
+            "phase": "BERANGKAT"
+          }
+        ],
+        "archivedDocs": []
+      }
+    ]
+  }
+}

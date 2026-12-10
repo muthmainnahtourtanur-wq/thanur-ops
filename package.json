@@ -1,8 +1,0 @@
-{
-  "name": "tanur-ops",
-  "version": "4.1.0",
-  "private": true,
-  "scripts": {
-    "build": "mkdir -p dist && cp index.html dist/index.html && cp _headers _redirects dist/ 2>/dev/null || true"
-  }
-}

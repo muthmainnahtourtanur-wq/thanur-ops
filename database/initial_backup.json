@@ -1,5 +1,5 @@
 {
-  "exportedAt": "2026-12-10T07:27:05.171Z",
+  "exportedAt": "2026-12-10T08:01:15.968Z",
   "databaseSchema": [
     {
       "table": "users",
@@ -194,12 +194,13 @@
   ],
   "state": {
     "currentBatchId": "batch-310726",
-    "activeTab": "settings",
-    "activeSettingsSubTab": "backup",
+    "activeTab": "scanner",
+    "activeSettingsSubTab": "maskapai",
     "sidebarCollapsed": false,
     "navHidden": false,
     "sidebarSearch": "",
-    "activeUserId": "usr-admin",
+    "isAuthenticated": true,
+    "activeUserId": "usr-scan",
     "airlines": [
       "Garuda Indonesia (GA 980)",
       "Saudia Airlines (SV 819)",
@@ -388,6 +389,7 @@
         "id": "usr-admin",
         "name": "H. Ahmad Fauzi",
         "username": "admin.tanur",
+        "password": "123",
         "role": "Super Admin",
         "allowed": [
           "manifest",
@@ -408,6 +410,7 @@
         "id": "usr-tl",
         "name": "Julianto Prabowo",
         "username": "tl.julianto",
+        "password": "123",
         "role": "Tour Leader",
         "allowed": [
           "manifest",
@@ -424,6 +427,7 @@
         "id": "usr-handling",
         "name": "Rizky Pratama",
         "username": "handling.cgk",
+        "password": "123",
         "role": "Petugas Handling",
         "allowed": [
           "absensi",
@@ -435,6 +439,7 @@
         "id": "usr-scan",
         "name": "Deni Kurniawan",
         "username": "scan.koper",
+        "password": "123",
         "role": "Petugas Scan",
         "allowed": [
           "scanner"
@@ -443,11 +448,18 @@
     ],
     "auditLogs": [
       {
-        "id": "aud-1796887478188-o45",
-        "time": "10/12/2026, 14.24.38",
+        "id": "aud-1796889631266-kmk",
+        "time": "10/12/2026, 15.00.31",
+        "actor": "Deni Kurniawan (Petugas Scan)",
+        "module": "Login Akses",
+        "detail": "Login cepat sebagai Deni Kurniawan (Petugas Scan)"
+      },
+      {
+        "id": "aud-1796889617754-n7t",
+        "time": "10/12/2026, 15.00.17",
         "actor": "H. Ahmad Fauzi (Super Admin)",
-        "module": "Backup & DB",
-        "detail": "Mengunduh Full Backup Data Keseluruhan (.JSON)"
+        "module": "Login Akses",
+        "detail": "Logout dari sesi H. Ahmad Fauzi"
       },
       {
         "id": "aud-1",
@@ -485,9 +497,9 @@
             "expired": "10/01/2033",
             "hubunganKeluarga": "JAMAAH",
             "isSeatOpen": false,
-            "hadir": true,
+            "hadir": false,
             "attendanceByCheckpoint": {
-              "Bandara Soekarno-Hatta (CGK) — Terminal 3": true
+              "Bandara Soekarno-Hatta (CGK) — Terminal 3": false
             },
             "baggageTags": [
               {

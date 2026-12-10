@@ -1,0 +1,1667 @@
+{
+  "exportedAt": "2026-12-10T07:27:05.171Z",
+  "databaseSchema": [
+    {
+      "table": "users",
+      "module": "Manajemen User & RBAC",
+      "pk": "id (UUID)",
+      "fks": [],
+      "columns": [
+        "id UUID PK",
+        "username VARCHAR(64) UNIQUE",
+        "password_hash VARCHAR(255)",
+        "full_name VARCHAR(140)",
+        "role ENUM(SUPER_ADMIN, TOUR_LEADER, PETUGAS_HANDLING, PETUGAS_SCAN)",
+        "allowed_modules JSONB",
+        "created_at TIMESTAMP"
+      ]
+    },
+    {
+      "table": "departure_batches",
+      "module": "Manifest & Kloter",
+      "pk": "id (UUID)",
+      "fks": [
+        "lead_tour_leader_id -> users.id"
+      ],
+      "columns": [
+        "id UUID PK",
+        "code VARCHAR(64) UNIQUE",
+        "title VARCHAR(200)",
+        "departure_date VARCHAR(20)",
+        "airline VARCHAR(120)",
+        "return_airline VARCHAR(120)",
+        "hotel_madinah VARCHAR(120)",
+        "hotel_makkah VARCHAR(120)",
+        "drive_folder_id VARCHAR(128)"
+      ]
+    },
+    {
+      "table": "pilgrims",
+      "module": "Manifest Jamaah",
+      "pk": "id (UUID)",
+      "fks": [
+        "batch_id -> departure_batches.id"
+      ],
+      "columns": [
+        "id UUID PK",
+        "batch_id UUID FK",
+        "no_urut INT",
+        "md VARCHAR(60)",
+        "nama VARCHAR(160)",
+        "paket VARCHAR(30)",
+        "gender VARCHAR(4)",
+        "tempat_lahir VARCHAR(80)",
+        "tgl_lahir VARCHAR(16)",
+        "paspor_no VARCHAR(32)",
+        "issue_office VARCHAR(80)",
+        "issue_date VARCHAR(16)",
+        "expired VARCHAR(16)",
+        "hubungan_keluarga VARCHAR(40)",
+        "is_seat_open BOOLEAN"
+      ]
+    },
+    {
+      "table": "bus_groups",
+      "module": "Grup Bus",
+      "pk": "id (UUID)",
+      "fks": [
+        "batch_id -> departure_batches.id"
+      ],
+      "columns": [
+        "id UUID PK",
+        "batch_id UUID FK",
+        "bus_name VARCHAR(120)",
+        "member_pilgrim_ids JSONB"
+      ]
+    },
+    {
+      "table": "hotel_rooms",
+      "module": "Roomlist Multi-Hotel",
+      "pk": "id (UUID)",
+      "fks": [
+        "batch_id -> departure_batches.id"
+      ],
+      "columns": [
+        "id UUID PK",
+        "batch_id UUID FK",
+        "region VARCHAR(32)",
+        "hotel_name VARCHAR(140)",
+        "date_range VARCHAR(64)",
+        "room_type ENUM(Quint, Quad, Triple, Double, Single)",
+        "room_no VARCHAR(24)",
+        "occupant_ids JSONB",
+        "include_muthowif BOOLEAN",
+        "remark TEXT"
+      ]
+    },
+    {
+      "table": "checkpoint_attendances",
+      "module": "Absensi Checkpoint",
+      "pk": "id (UUID)",
+      "fks": [
+        "batch_id -> departure_batches.id",
+        "pilgrim_id -> pilgrims.id"
+      ],
+      "columns": [
+        "id UUID PK",
+        "batch_id UUID FK",
+        "pilgrim_id UUID FK",
+        "checkpoint_name VARCHAR(140)",
+        "is_present BOOLEAN",
+        "checked_at TIMESTAMP"
+      ]
+    },
+    {
+      "table": "baggage_tags",
+      "module": "Pendaftaran Barang",
+      "pk": "id (UUID)",
+      "fks": [
+        "pilgrim_id -> pilgrims.id"
+      ],
+      "columns": [
+        "id UUID PK",
+        "pilgrim_id UUID FK",
+        "tag_code VARCHAR(64) UNIQUE",
+        "item_type VARCHAR(100)",
+        "phase ENUM(BERANGKAT, PULANG)",
+        "last_checkpoint VARCHAR(140)",
+        "is_lost BOOLEAN"
+      ]
+    },
+    {
+      "table": "baggage_scan_events",
+      "module": "Scan Barcode QR",
+      "pk": "id (UUID)",
+      "fks": [
+        "baggage_tag_id -> baggage_tags.id",
+        "scanned_by -> users.id"
+      ],
+      "columns": [
+        "id UUID PK",
+        "baggage_tag_id UUID FK",
+        "phase VARCHAR(16)",
+        "checkpoint VARCHAR(140)",
+        "scanned_by UUID FK",
+        "scanned_at TIMESTAMP"
+      ]
+    },
+    {
+      "table": "pilgrim_documents",
+      "module": "Scan & Review + Folder Manage",
+      "pk": "id (UUID)",
+      "fks": [
+        "pilgrim_id -> pilgrims.id"
+      ],
+      "columns": [
+        "id UUID PK",
+        "pilgrim_id UUID FK",
+        "doc_slot ENUM(pasporHal1, pasporHal2, ktp, kk, pasFoto)",
+        "drive_subfolder VARCHAR(32)",
+        "file_name VARCHAR(180)",
+        "mime_type VARCHAR(64)",
+        "saved_to_drive BOOLEAN"
+      ]
+    },
+    {
+      "table": "master_references",
+      "module": "Pengaturan Master DB",
+      "pk": "id (UUID)",
+      "fks": [],
+      "columns": [
+        "id UUID PK",
+        "category ENUM(MASKAPAI, HOTEL, CHECKPOINT, BARANG)",
+        "region VARCHAR(32)",
+        "label VARCHAR(160)",
+        "is_active BOOLEAN"
+      ]
+    },
+    {
+      "table": "audit_logs",
+      "module": "Audit Logs",
+      "pk": "id (UUID)",
+      "fks": [
+        "actor_user_id -> users.id"
+      ],
+      "columns": [
+        "id UUID PK",
+        "actor_user_id UUID FK",
+        "actor_label VARCHAR(120)",
+        "module VARCHAR(64)",
+        "detail TEXT",
+        "created_at TIMESTAMP"
+      ]
+    }
+  ],
+  "state": {
+    "currentBatchId": "batch-310726",
+    "activeTab": "settings",
+    "activeSettingsSubTab": "backup",
+    "sidebarCollapsed": false,
+    "navHidden": false,
+    "sidebarSearch": "",
+    "activeUserId": "usr-admin",
+    "airlines": [
+      "Garuda Indonesia (GA 980)",
+      "Saudia Airlines (SV 819)",
+      "Lion Air (JT 104)",
+      "Batik Air (ID 7105)",
+      "Citilink (QG 620)",
+      "flynas (XY 520)",
+      "flyadeal (F3 720)",
+      "Emirates (EK 359)",
+      "Etihad Airways (EY 473)",
+      "Qatar Airways (QR 957)",
+      "Turkish Airlines (TK 57)",
+      "Royal Jordanian (RJ 183)",
+      "Oman Air (WY 848)",
+      "Malaysia Airlines (MH 152)",
+      "EgyptAir (MS 961)"
+    ],
+    "hotels": [
+      {
+        "region": "Mekkah",
+        "name": "Marsa Al Jariah / Setaraf"
+      },
+      {
+        "region": "Mekkah",
+        "name": "Pullman Zamzam Makkah"
+      },
+      {
+        "region": "Mekkah",
+        "name": "Swissotel Al Maqam Makkah"
+      },
+      {
+        "region": "Mekkah",
+        "name": "Anjum Hotel Makkah"
+      },
+      {
+        "region": "Mekkah",
+        "name": "Le Meridien Towers Makkah"
+      },
+      {
+        "region": "Madinah",
+        "name": "Al Haram Hotel Madinah"
+      },
+      {
+        "region": "Madinah",
+        "name": "Crowne Plaza Madinah"
+      },
+      {
+        "region": "Madinah",
+        "name": "Pullman Zamzam Madinah"
+      },
+      {
+        "region": "Madinah",
+        "name": "Emaar Royal Hotel Madinah"
+      },
+      {
+        "region": "Saudi",
+        "name": "Centro Shaheen Jeddah"
+      },
+      {
+        "region": "Saudi",
+        "name": "Ramada by Wyndham Taif"
+      },
+      {
+        "region": "Turki",
+        "name": "Ramada Plaza Istanbul City Center"
+      },
+      {
+        "region": "Turki",
+        "name": "Tiara Thermal & Spa Bursa"
+      },
+      {
+        "region": "Turki",
+        "name": "Crystal Kaymakli Cappadocia"
+      },
+      {
+        "region": "Aqso",
+        "name": "Grand Park Hotel Jerusalem"
+      },
+      {
+        "region": "Aqso",
+        "name": "Bristol Hotel Amman"
+      },
+      {
+        "region": "Dubai",
+        "name": "Millennium Plaza Downtown Dubai"
+      },
+      {
+        "region": "Dubai",
+        "name": "Hyatt Place Dubai Al Rigga"
+      }
+    ],
+    "checkpoints": [
+      "Bandara Soekarno-Hatta (CGK) — Terminal 3",
+      "Bus Rombongan 01 — Keberangkatan",
+      "Bandara Jeddah (JED) — Kedatangan",
+      "Hotel Madinah — Lobi Utama",
+      "Hotel Mekkah — Lobi Utama",
+      "City Tour Madinah / Mekkah",
+      "Terminal Kepulangan Jeddah (JED)",
+      "Belt Bagasi Kedatangan CGK"
+    ],
+    "itemTypes": [
+      "Koper Bagasi 23kg",
+      "Koper Kabin 7kg",
+      "Air Zamzam 5L (Pulang)",
+      "Kardus Oleh-Oleh Tambahan",
+      "Tas Tambahan / Ransel",
+      "Kursi Roda / Alat Bantu"
+    ],
+    "googleDriveUrl": "https://drive.google.com/drive/folders/1d4LB_pYzq9GnESoBTu8S9URbFpTKPoo6?usp=drive_link",
+    "siskopatuhExport": {
+      "sheetName": "SISKOPATUH",
+      "onlyValidPassport": false,
+      "includeRemarkCol": false,
+      "columns": [
+        {
+          "key": "no",
+          "label": "NO",
+          "enabled": true
+        },
+        {
+          "key": "nama",
+          "label": "NAMA JAMAAH",
+          "enabled": true
+        },
+        {
+          "key": "gender",
+          "label": "JENIS KELAMIN",
+          "enabled": true
+        },
+        {
+          "key": "tempatLahir",
+          "label": "TEMPAT LAHIR",
+          "enabled": true
+        },
+        {
+          "key": "tglLahir",
+          "label": "TANGGAL LAHIR",
+          "enabled": true
+        },
+        {
+          "key": "paspor",
+          "label": "NO PASPOR",
+          "enabled": true
+        },
+        {
+          "key": "issueOffice",
+          "label": "KANTOR IMIGRASI",
+          "enabled": true
+        },
+        {
+          "key": "issueDate",
+          "label": "TGL TERBIT PASPOR",
+          "enabled": true
+        },
+        {
+          "key": "expired",
+          "label": "TGL HABIS PASPOR",
+          "enabled": true
+        },
+        {
+          "key": "paket",
+          "label": "PAKET",
+          "enabled": true
+        },
+        {
+          "key": "md",
+          "label": "PERWAKILAN / MD",
+          "enabled": true
+        },
+        {
+          "key": "hotelMakkah",
+          "label": "HOTEL MEKKAH",
+          "enabled": true
+        },
+        {
+          "key": "hotelMadinah",
+          "label": "HOTEL MADINAH",
+          "enabled": true
+        }
+      ],
+      "customRemarks": {}
+    },
+    "users": [
+      {
+        "id": "usr-admin",
+        "name": "H. Ahmad Fauzi",
+        "username": "admin.tanur",
+        "role": "Super Admin",
+        "allowed": [
+          "manifest",
+          "grup",
+          "roomlist",
+          "absensi",
+          "barang",
+          "scanner",
+          "dokumen",
+          "siskopatuh",
+          "folders",
+          "audit",
+          "users",
+          "settings"
+        ]
+      },
+      {
+        "id": "usr-tl",
+        "name": "Julianto Prabowo",
+        "username": "tl.julianto",
+        "role": "Tour Leader",
+        "allowed": [
+          "manifest",
+          "grup",
+          "roomlist",
+          "absensi",
+          "barang",
+          "scanner",
+          "dokumen",
+          "folders"
+        ]
+      },
+      {
+        "id": "usr-handling",
+        "name": "Rizky Pratama",
+        "username": "handling.cgk",
+        "role": "Petugas Handling",
+        "allowed": [
+          "absensi",
+          "barang",
+          "scanner"
+        ]
+      },
+      {
+        "id": "usr-scan",
+        "name": "Deni Kurniawan",
+        "username": "scan.koper",
+        "role": "Petugas Scan",
+        "allowed": [
+          "scanner"
+        ]
+      }
+    ],
+    "auditLogs": [
+      {
+        "id": "aud-1796887478188-o45",
+        "time": "10/12/2026, 14.24.38",
+        "actor": "H. Ahmad Fauzi (Super Admin)",
+        "module": "Backup & DB",
+        "detail": "Mengunduh Full Backup Data Keseluruhan (.JSON)"
+      },
+      {
+        "id": "aud-1",
+        "time": "10/12/2026 08:30:00",
+        "actor": "H. Ahmad Fauzi (Super Admin)",
+        "module": "Sistem",
+        "detail": "Inisialisasi manifest keberangkatan 31-07-2026 (16D-MG)"
+      }
+    ],
+    "batches": [
+      {
+        "id": "batch-310726",
+        "code": "31-07-2026 (16D-MG)",
+        "title": "Keberangkatan Tgl.31 Juli 15 Agust 2026 (16D) /by Combine",
+        "departureDate": "31/07/2026",
+        "airline": "Garuda Indonesia (GA 980)",
+        "returnAirline": "Garuda Indonesia (GA 981)",
+        "hotelMadinah": "Al Haram Hotel Madinah",
+        "hotelMakkah": "Marsa Al Jariah / Setaraf",
+        "activeCheckpoint": "Bandara Soekarno-Hatta (CGK) — Terminal 3",
+        "activeAttendanceCheckpoint": "Bandara Soekarno-Hatta (CGK) — Terminal 3",
+        "jamaah": [
+          {
+            "id": "jm-1",
+            "no": 1,
+            "md": "BU MARIA",
+            "nama": "WARNIYAH MUHASARI",
+            "paket": "bronze",
+            "gender": "F",
+            "tempatLahir": "BANYUMAS",
+            "tglLahir": "14/05/1965",
+            "paspor": "E1204981",
+            "issueOffice": "CILACAP",
+            "issueDate": "10/01/2023",
+            "expired": "10/01/2033",
+            "hubunganKeluarga": "JAMAAH",
+            "isSeatOpen": false,
+            "hadir": true,
+            "attendanceByCheckpoint": {
+              "Bandara Soekarno-Hatta (CGK) — Terminal 3": true
+            },
+            "baggageTags": [
+              {
+                "tagId": "TMR-2607-01A",
+                "type": "Koper Bagasi 23kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara Soekarno-Hatta (CGK) — Terminal 3",
+                "isLost": false
+              },
+              {
+                "tagId": "TMR-2607-01B",
+                "type": "Koper Kabin 7kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara Soekarno-Hatta (CGK) — Terminal 3",
+                "isLost": false
+              }
+            ],
+            "docs": {
+              "pasporHal1": {
+                "name": "WARNIYAH_MUHASARI_PASPOR_1.jpg",
+                "type": "image/jpeg",
+                "size": "420 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "Paspor"
+              },
+              "pasporHal2": {
+                "name": "WARNIYAH_MUHASARI_PASPOR_2.jpg",
+                "type": "image/jpeg",
+                "size": "390 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "Paspor"
+              },
+              "ktp": {
+                "name": "WARNIYAH_MUHASARI_KTP.jpg",
+                "type": "image/jpeg",
+                "size": "310 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "KTP"
+              },
+              "kk": {
+                "name": "WARNIYAH_MUHASARI_KK.pdf",
+                "type": "application/pdf",
+                "size": "680 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "KK"
+              },
+              "pasFoto": {
+                "name": "WARNIYAH_MUHASARI_FOTO4X6.jpg",
+                "type": "image/jpeg",
+                "size": "210 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "Pas Foto"
+              }
+            }
+          },
+          {
+            "id": "jm-2",
+            "no": 2,
+            "md": "BU MARIA",
+            "nama": "SRI RAHMA WATI",
+            "paket": "bronze",
+            "gender": "F",
+            "tempatLahir": "PURWOKERTO",
+            "tglLahir": "22/08/1983",
+            "paspor": "E1204982",
+            "issueOffice": "CILACAP",
+            "issueDate": "12/02/2023",
+            "expired": "12/02/2033",
+            "hubunganKeluarga": "ANAK",
+            "isSeatOpen": false,
+            "hadir": true,
+            "attendanceByCheckpoint": {
+              "Bandara Soekarno-Hatta (CGK) — Terminal 3": true
+            },
+            "baggageTags": [
+              {
+                "tagId": "TMR-2607-02A",
+                "type": "Koper Bagasi 23kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara Soekarno-Hatta (CGK) — Terminal 3",
+                "isLost": false
+              },
+              {
+                "tagId": "TMR-2607-02B",
+                "type": "Koper Kabin 7kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara Soekarno-Hatta (CGK) — Terminal 3",
+                "isLost": false
+              }
+            ],
+            "docs": {
+              "pasporHal1": {
+                "name": "SRI_RAHMA_WATI_PASPOR_1.jpg",
+                "type": "image/jpeg",
+                "size": "420 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "Paspor"
+              },
+              "pasporHal2": {
+                "name": "SRI_RAHMA_WATI_PASPOR_2.jpg",
+                "type": "image/jpeg",
+                "size": "390 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "Paspor"
+              },
+              "ktp": {
+                "name": "SRI_RAHMA_WATI_KTP.jpg",
+                "type": "image/jpeg",
+                "size": "310 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "KTP"
+              },
+              "kk": {
+                "name": "SRI_RAHMA_WATI_KK.pdf",
+                "type": "application/pdf",
+                "size": "680 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "KK"
+              },
+              "pasFoto": {
+                "name": "SRI_RAHMA_WATI_FOTO4X6.jpg",
+                "type": "image/jpeg",
+                "size": "210 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "Pas Foto"
+              }
+            }
+          },
+          {
+            "id": "jm-3",
+            "no": 3,
+            "md": "BU MARIA",
+            "nama": "SANI SARJO",
+            "paket": "bronze",
+            "gender": "F",
+            "tempatLahir": "CILACAP",
+            "tglLahir": "03/04/1963",
+            "paspor": "E1204983",
+            "issueOffice": "CILACAP",
+            "issueDate": "15/03/2023",
+            "expired": "15/03/2033",
+            "hubunganKeluarga": "JAMAAH",
+            "isSeatOpen": false,
+            "hadir": true,
+            "attendanceByCheckpoint": {
+              "Bandara Soekarno-Hatta (CGK) — Terminal 3": true
+            },
+            "baggageTags": [
+              {
+                "tagId": "TMR-2607-03A",
+                "type": "Koper Bagasi 23kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara Soekarno-Hatta (CGK) — Terminal 3",
+                "isLost": false
+              },
+              {
+                "tagId": "TMR-2607-03B",
+                "type": "Koper Kabin 7kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara Soekarno-Hatta (CGK) — Terminal 3",
+                "isLost": false
+              }
+            ],
+            "docs": {
+              "pasporHal1": {
+                "name": "SANI_SARJO_PASPOR_1.jpg",
+                "type": "image/jpeg",
+                "size": "420 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "Paspor"
+              },
+              "pasporHal2": {
+                "name": "SANI_SARJO_PASPOR_2.jpg",
+                "type": "image/jpeg",
+                "size": "390 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "Paspor"
+              },
+              "ktp": {
+                "name": "SANI_SARJO_KTP.jpg",
+                "type": "image/jpeg",
+                "size": "310 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "KTP"
+              },
+              "kk": {
+                "name": "SANI_SARJO_KK.pdf",
+                "type": "application/pdf",
+                "size": "680 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "KK"
+              },
+              "pasFoto": {
+                "name": "SANI_SARJO_FOTO4X6.jpg",
+                "type": "image/jpeg",
+                "size": "210 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "Pas Foto"
+              }
+            }
+          },
+          {
+            "id": "jm-4",
+            "no": 4,
+            "md": "BU MARIA",
+            "nama": "SRI BADARIYAH",
+            "paket": "bronze",
+            "gender": "F",
+            "tempatLahir": "KEBUMEN",
+            "tglLahir": "19/07/1963",
+            "paspor": "E1204984",
+            "issueOffice": "CILACAP",
+            "issueDate": "18/03/2023",
+            "expired": "18/03/2033",
+            "hubunganKeluarga": "JAMAAH",
+            "isSeatOpen": false,
+            "hadir": true,
+            "attendanceByCheckpoint": {
+              "Bandara Soekarno-Hatta (CGK) — Terminal 3": true
+            },
+            "baggageTags": [
+              {
+                "tagId": "TMR-2607-04A",
+                "type": "Koper Bagasi 23kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara Soekarno-Hatta (CGK) — Terminal 3",
+                "isLost": false
+              },
+              {
+                "tagId": "TMR-2607-04B",
+                "type": "Koper Kabin 7kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara Soekarno-Hatta (CGK) — Terminal 3",
+                "isLost": false
+              }
+            ],
+            "docs": {
+              "pasporHal1": {
+                "name": "SRI_BADARIYAH_PASPOR_1.jpg",
+                "type": "image/jpeg",
+                "size": "420 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "Paspor"
+              },
+              "pasporHal2": {
+                "name": "SRI_BADARIYAH_PASPOR_2.jpg",
+                "type": "image/jpeg",
+                "size": "390 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "Paspor"
+              },
+              "ktp": {
+                "name": "SRI_BADARIYAH_KTP.jpg",
+                "type": "image/jpeg",
+                "size": "310 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "KTP"
+              },
+              "kk": {
+                "name": "SRI_BADARIYAH_KK.pdf",
+                "type": "application/pdf",
+                "size": "680 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "KK"
+              },
+              "pasFoto": {
+                "name": "SRI_BADARIYAH_FOTO4X6.jpg",
+                "type": "image/jpeg",
+                "size": "210 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "Pas Foto"
+              }
+            }
+          },
+          {
+            "id": "jm-5",
+            "no": 5,
+            "md": "BU MARIA",
+            "nama": "UMI MUFIDAH ABDUL HAMID",
+            "paket": "bronze",
+            "gender": "F",
+            "tempatLahir": "BREBES",
+            "tglLahir": "11/09/1975",
+            "paspor": "E1204985",
+            "issueOffice": "PEMALANG",
+            "issueDate": "05/04/2023",
+            "expired": "05/04/2033",
+            "hubunganKeluarga": "JAMAAH",
+            "isSeatOpen": false,
+            "hadir": true,
+            "attendanceByCheckpoint": {
+              "Bandara Soekarno-Hatta (CGK) — Terminal 3": true
+            },
+            "baggageTags": [
+              {
+                "tagId": "TMR-2607-05A",
+                "type": "Koper Bagasi 23kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara Soekarno-Hatta (CGK) — Terminal 3",
+                "isLost": false
+              },
+              {
+                "tagId": "TMR-2607-05B",
+                "type": "Koper Kabin 7kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara Soekarno-Hatta (CGK) — Terminal 3",
+                "isLost": false
+              }
+            ],
+            "docs": {
+              "pasporHal1": {
+                "name": "UMI_MUFIDAH_ABDUL_HAMID_PASPOR_1.jpg",
+                "type": "image/jpeg",
+                "size": "420 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "Paspor"
+              },
+              "pasporHal2": {
+                "name": "UMI_MUFIDAH_ABDUL_HAMID_PASPOR_2.jpg",
+                "type": "image/jpeg",
+                "size": "390 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "Paspor"
+              },
+              "ktp": {
+                "name": "UMI_MUFIDAH_ABDUL_HAMID_KTP.jpg",
+                "type": "image/jpeg",
+                "size": "310 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "KTP"
+              },
+              "kk": {
+                "name": "UMI_MUFIDAH_ABDUL_HAMID_KK.pdf",
+                "type": "application/pdf",
+                "size": "680 KB",
+                "url": "",
+                "savedToDrive": false,
+                "driveSubfolder": "KK"
+              },
+              "pasFoto": {
+                "name": "UMI_MUFIDAH_ABDUL_HAMID_FOTO4X6.jpg",
+                "type": "image/jpeg",
+                "size": "210 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "Pas Foto"
+              }
+            }
+          },
+          {
+            "id": "jm-6",
+            "no": 6,
+            "md": "BU MARIA",
+            "nama": "LASTINI BASRODIN",
+            "paket": "bronze",
+            "gender": "F",
+            "tempatLahir": "CILACAP",
+            "tglLahir": "09/02/1961",
+            "paspor": "E1204986",
+            "issueOffice": "CILACAP",
+            "issueDate": "20/04/2023",
+            "expired": "20/04/2033",
+            "hubunganKeluarga": "ISTRI",
+            "isSeatOpen": false,
+            "hadir": true,
+            "attendanceByCheckpoint": {
+              "Bandara Soekarno-Hatta (CGK) — Terminal 3": true
+            },
+            "baggageTags": [
+              {
+                "tagId": "TMR-2607-06A",
+                "type": "Koper Bagasi 23kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara Soekarno-Hatta (CGK) — Terminal 3",
+                "isLost": false
+              },
+              {
+                "tagId": "TMR-2607-06B",
+                "type": "Koper Kabin 7kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara Soekarno-Hatta (CGK) — Terminal 3",
+                "isLost": false
+              }
+            ],
+            "docs": {
+              "pasporHal1": {
+                "name": "LASTINI_BASRODIN_PASPOR_1.jpg",
+                "type": "image/jpeg",
+                "size": "420 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "Paspor"
+              },
+              "pasporHal2": {
+                "name": "LASTINI_BASRODIN_PASPOR_2.jpg",
+                "type": "image/jpeg",
+                "size": "390 KB",
+                "url": "",
+                "savedToDrive": false,
+                "driveSubfolder": "Paspor"
+              },
+              "ktp": {
+                "name": "LASTINI_BASRODIN_KTP.jpg",
+                "type": "image/jpeg",
+                "size": "310 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "KTP"
+              },
+              "kk": {
+                "name": "LASTINI_BASRODIN_KK.pdf",
+                "type": "application/pdf",
+                "size": "680 KB",
+                "url": "",
+                "savedToDrive": false,
+                "driveSubfolder": "KK"
+              },
+              "pasFoto": {
+                "name": "LASTINI_BASRODIN_FOTO4X6.jpg",
+                "type": "image/jpeg",
+                "size": "210 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "Pas Foto"
+              }
+            }
+          },
+          {
+            "id": "jm-7",
+            "no": 7,
+            "md": "BU MARIA",
+            "nama": "SURTINI SUMERI",
+            "paket": "bronze",
+            "gender": "F",
+            "tempatLahir": "BANYUMAS",
+            "tglLahir": "27/11/1969",
+            "paspor": "E1204987",
+            "issueOffice": "CILACAP",
+            "issueDate": "02/05/2023",
+            "expired": "02/05/2033",
+            "hubunganKeluarga": "JAMAAH",
+            "isSeatOpen": false,
+            "hadir": true,
+            "attendanceByCheckpoint": {
+              "Bandara Soekarno-Hatta (CGK) — Terminal 3": true
+            },
+            "baggageTags": [
+              {
+                "tagId": "TMR-2607-07A",
+                "type": "Koper Bagasi 23kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara Soekarno-Hatta (CGK) — Terminal 3",
+                "isLost": false
+              },
+              {
+                "tagId": "TMR-2607-07B",
+                "type": "Koper Kabin 7kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara Soekarno-Hatta (CGK) — Terminal 3",
+                "isLost": false
+              }
+            ],
+            "docs": {
+              "pasporHal1": {
+                "name": "SURTINI_SUMERI_PASPOR_1.jpg",
+                "type": "image/jpeg",
+                "size": "420 KB",
+                "url": "",
+                "savedToDrive": false,
+                "driveSubfolder": "Paspor"
+              },
+              "pasporHal2": {
+                "name": "SURTINI_SUMERI_PASPOR_2.jpg",
+                "type": "image/jpeg",
+                "size": "390 KB",
+                "url": "",
+                "savedToDrive": false,
+                "driveSubfolder": "Paspor"
+              },
+              "ktp": {
+                "name": "SURTINI_SUMERI_KTP.jpg",
+                "type": "image/jpeg",
+                "size": "310 KB",
+                "url": "",
+                "savedToDrive": false,
+                "driveSubfolder": "KTP"
+              },
+              "kk": {
+                "name": "SURTINI_SUMERI_KK.pdf",
+                "type": "application/pdf",
+                "size": "680 KB",
+                "url": "",
+                "savedToDrive": false,
+                "driveSubfolder": "KK"
+              },
+              "pasFoto": {
+                "name": "SURTINI_SUMERI_FOTO4X6.jpg",
+                "type": "image/jpeg",
+                "size": "210 KB",
+                "url": "",
+                "savedToDrive": true,
+                "driveSubfolder": "Pas Foto"
+              }
+            }
+          },
+          {
+            "id": "jm-8",
+            "no": 8,
+            "md": "BU MARIA",
+            "nama": "ROIDATUL INSANIYAH",
+            "paket": "bronze",
+            "gender": "F",
+            "tempatLahir": "TEGAL",
+            "tglLahir": "16/06/1977",
+            "paspor": "E1204988",
+            "issueOffice": "PEMALANG",
+            "issueDate": "14/05/2023",
+            "expired": "14/05/2033",
+            "hubunganKeluarga": "JAMAAH",
+            "isSeatOpen": false,
+            "hadir": true,
+            "attendanceByCheckpoint": {
+              "Bandara Soekarno-Hatta (CGK) — Terminal 3": true
+            },
+            "baggageTags": [
+              {
+                "tagId": "TMR-2607-08A",
+                "type": "Koper Bagasi 23kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara Soekarno-Hatta (CGK) — Terminal 3",
+                "isLost": false
+              },
+              {
+                "tagId": "TMR-2607-08B",
+                "type": "Koper Kabin 7kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara Soekarno-Hatta (CGK) — Terminal 3",
+                "isLost": false
+              }
+            ],
+            "docs": {
+              "pasporHal1": {
+                "name": "ROIDATUL_INSANIYAH_PASPOR_1.jpg",
+                "type": "image/jpeg",
+                "size": "420 KB",
+                "url": "",
+                "savedToDrive": false,
+                "driveSubfolder": "Paspor"
+              },
+              "pasporHal2": {
+                "name": "ROIDATUL_INSANIYAH_PASPOR_2.jpg",
+                "type": "image/jpeg",
+                "size": "390 KB",
+                "url": "",
+                "savedToDrive": false,
+                "driveSubfolder": "Paspor"
+              },
+              "ktp": {
+                "name": "ROIDATUL_INSANIYAH_KTP.jpg",
+                "type": "image/jpeg",
+                "size": "310 KB",
+                "url": "",
+                "savedToDrive": false,
+                "driveSubfolder": "KTP"
+              },
+              "kk": {
+                "name": "ROIDATUL_INSANIYAH_KK.pdf",
+                "type": "application/pdf",
+                "size": "680 KB",
+                "url": "",
+                "savedToDrive": false,
+                "driveSubfolder": "KK"
+              },
+              "pasFoto": {
+                "name": "ROIDATUL_INSANIYAH_FOTO4X6.jpg",
+                "type": "image/jpeg",
+                "size": "210 KB",
+                "url": "",
+                "savedToDrive": false,
+                "driveSubfolder": "Pas Foto"
+              }
+            }
+          },
+          {
+            "id": "jm-9",
+            "no": 9,
+            "md": "BU MARIA",
+            "nama": "ATIKA HANDAYANI",
+            "paket": "bronze",
+            "gender": "F",
+            "tempatLahir": "JAKARTA",
+            "tglLahir": "30/01/1998",
+            "paspor": "E1204989",
+            "issueOffice": "JAKARTA TIMUR",
+            "issueDate": "01/06/2023",
+            "expired": "01/06/2033",
+            "hubunganKeluarga": "ANAK",
+            "isSeatOpen": false,
+            "hadir": true,
+            "attendanceByCheckpoint": {
+              "Bandara Soekarno-Hatta (CGK) — Terminal 3": true
+            },
+            "baggageTags": [
+              {
+                "tagId": "TMR-2607-09A",
+                "type": "Koper Bagasi 23kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara Soekarno-Hatta (CGK) — Terminal 3",
+                "isLost": false
+              },
+              {
+                "tagId": "TMR-2607-09B",
+                "type": "Koper Kabin 7kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara Soekarno-Hatta (CGK) — Terminal 3",
+                "isLost": false
+              }
+            ],
+            "docs": {
+              "pasporHal1": {
+                "name": "ATIKA_HANDAYANI_PASPOR_1.jpg",
+                "type": "image/jpeg",
+                "size": "420 KB",
+                "url": "",
+                "savedToDrive": false,
+                "driveSubfolder": "Paspor"
+              },
+              "pasporHal2": null,
+              "ktp": {
+                "name": "ATIKA_HANDAYANI_KTP.jpg",
+                "type": "image/jpeg",
+                "size": "310 KB",
+                "url": "",
+                "savedToDrive": false,
+                "driveSubfolder": "KTP"
+              },
+              "kk": {
+                "name": "ATIKA_HANDAYANI_KK.pdf",
+                "type": "application/pdf",
+                "size": "680 KB",
+                "url": "",
+                "savedToDrive": false,
+                "driveSubfolder": "KK"
+              },
+              "pasFoto": {
+                "name": "ATIKA_HANDAYANI_FOTO4X6.jpg",
+                "type": "image/jpeg",
+                "size": "210 KB",
+                "url": "",
+                "savedToDrive": false,
+                "driveSubfolder": "Pas Foto"
+              }
+            }
+          },
+          {
+            "id": "jm-10",
+            "no": 10,
+            "md": "TL",
+            "nama": "JULIANTO PRABOWO",
+            "paket": "bronze",
+            "gender": "M",
+            "tempatLahir": "SEMARANG",
+            "tglLahir": "17/07/1991",
+            "paspor": "E1204990",
+            "issueOffice": "SEMARANG",
+            "issueDate": "10/06/2023",
+            "expired": "10/06/2033",
+            "hubunganKeluarga": "TOUR LEADER",
+            "isSeatOpen": false,
+            "hadir": true,
+            "attendanceByCheckpoint": {
+              "Bandara Soekarno-Hatta (CGK) — Terminal 3": true
+            },
+            "baggageTags": [
+              {
+                "tagId": "TMR-2607-10A",
+                "type": "Koper Bagasi 23kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara Soekarno-Hatta (CGK) — Terminal 3",
+                "isLost": false
+              },
+              {
+                "tagId": "TMR-2607-10B",
+                "type": "Koper Kabin 7kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara Soekarno-Hatta (CGK) — Terminal 3",
+                "isLost": false
+              }
+            ],
+            "docs": {
+              "pasporHal1": {
+                "name": "JULIANTO_PRABOWO_PASPOR_1.jpg",
+                "type": "image/jpeg",
+                "size": "420 KB",
+                "url": "",
+                "savedToDrive": false,
+                "driveSubfolder": "Paspor"
+              },
+              "pasporHal2": null,
+              "ktp": {
+                "name": "JULIANTO_PRABOWO_KTP.jpg",
+                "type": "image/jpeg",
+                "size": "310 KB",
+                "url": "",
+                "savedToDrive": false,
+                "driveSubfolder": "KTP"
+              },
+              "kk": null,
+              "pasFoto": {
+                "name": "JULIANTO_PRABOWO_FOTO4X6.jpg",
+                "type": "image/jpeg",
+                "size": "210 KB",
+                "url": "",
+                "savedToDrive": false,
+                "driveSubfolder": "Pas Foto"
+              }
+            }
+          },
+          {
+            "id": "jm-11",
+            "no": 11,
+            "md": "BU MARIA",
+            "nama": "SUPARMAN BASRODI",
+            "paket": "bronze",
+            "gender": "M",
+            "tempatLahir": "CILACAP",
+            "tglLahir": "12/03/1963",
+            "paspor": "E1204991",
+            "issueOffice": "CILACAP",
+            "issueDate": "22/06/2023",
+            "expired": "22/06/2033",
+            "hubunganKeluarga": "SUAMI",
+            "isSeatOpen": false,
+            "hadir": true,
+            "attendanceByCheckpoint": {
+              "Bandara Soekarno-Hatta (CGK) — Terminal 3": true
+            },
+            "baggageTags": [
+              {
+                "tagId": "TMR-2607-11A",
+                "type": "Koper Bagasi 23kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara Soekarno-Hatta (CGK) — Terminal 3",
+                "isLost": false
+              },
+              {
+                "tagId": "TMR-2607-11B",
+                "type": "Koper Kabin 7kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara Soekarno-Hatta (CGK) — Terminal 3",
+                "isLost": false
+              }
+            ],
+            "docs": {
+              "pasporHal1": null,
+              "pasporHal2": null,
+              "ktp": {
+                "name": "SUPARMAN_BASRODI_KTP.jpg",
+                "type": "image/jpeg",
+                "size": "310 KB",
+                "url": "",
+                "savedToDrive": false,
+                "driveSubfolder": "KTP"
+              },
+              "kk": null,
+              "pasFoto": {
+                "name": "SUPARMAN_BASRODI_FOTO4X6.jpg",
+                "type": "image/jpeg",
+                "size": "210 KB",
+                "url": "",
+                "savedToDrive": false,
+                "driveSubfolder": "Pas Foto"
+              }
+            }
+          },
+          {
+            "id": "jm-12",
+            "no": 12,
+            "md": "BU MARIA",
+            "nama": "SAEFULLOH MUDASIR DIMRAN",
+            "paket": "bronze",
+            "gender": "M",
+            "tempatLahir": "BREBES",
+            "tglLahir": "08/08/1960",
+            "paspor": "E1204992",
+            "issueOffice": "PEMALANG",
+            "issueDate": "03/07/2023",
+            "expired": "03/07/2033",
+            "hubunganKeluarga": "JAMAAH",
+            "isSeatOpen": false,
+            "hadir": true,
+            "attendanceByCheckpoint": {
+              "Bandara Soekarno-Hatta (CGK) — Terminal 3": true
+            },
+            "baggageTags": [
+              {
+                "tagId": "TMR-2607-12A",
+                "type": "Koper Bagasi 23kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara Soekarno-Hatta (CGK) — Terminal 3",
+                "isLost": false
+              },
+              {
+                "tagId": "TMR-2607-12B",
+                "type": "Koper Kabin 7kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara Soekarno-Hatta (CGK) — Terminal 3",
+                "isLost": false
+              }
+            ],
+            "docs": {
+              "pasporHal1": null,
+              "pasporHal2": null,
+              "ktp": null,
+              "kk": null,
+              "pasFoto": {
+                "name": "SAEFULLOH_MUDASIR_DIMRAN_FOTO4X6.jpg",
+                "type": "image/jpeg",
+                "size": "210 KB",
+                "url": "",
+                "savedToDrive": false,
+                "driveSubfolder": "Pas Foto"
+              }
+            }
+          },
+          {
+            "id": "jm-13",
+            "no": 13,
+            "md": "BU MARIA",
+            "nama": "ROZIKIN MASKUM",
+            "paket": "bronze",
+            "gender": "M",
+            "tempatLahir": "CILACAP",
+            "tglLahir": "25/10/1961",
+            "paspor": "E1204993",
+            "issueOffice": "CILACAP",
+            "issueDate": "11/07/2023",
+            "expired": "11/07/2033",
+            "hubunganKeluarga": "JAMAAH",
+            "isSeatOpen": false,
+            "hadir": false,
+            "attendanceByCheckpoint": {
+              "Bandara Soekarno-Hatta (CGK) — Terminal 3": false
+            },
+            "baggageTags": [
+              {
+                "tagId": "TMR-2607-13A",
+                "type": "Koper Bagasi 23kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara Soekarno-Hatta (CGK) — Terminal 3",
+                "isLost": false
+              },
+              {
+                "tagId": "TMR-2607-13B",
+                "type": "Koper Kabin 7kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara Soekarno-Hatta (CGK) — Terminal 3",
+                "isLost": false
+              }
+            ],
+            "docs": {
+              "pasporHal1": null,
+              "pasporHal2": null,
+              "ktp": null,
+              "kk": null,
+              "pasFoto": null
+            }
+          },
+          {
+            "id": "jm-14",
+            "no": 14,
+            "md": "BU MARIA",
+            "nama": "DUROHMAN ROSID",
+            "paket": "bronze",
+            "gender": "M",
+            "tempatLahir": "BANYUMAS",
+            "tglLahir": "04/12/1977",
+            "paspor": "E1204994",
+            "issueOffice": "CILACAP",
+            "issueDate": "19/07/2023",
+            "expired": "19/07/2033",
+            "hubunganKeluarga": "JAMAAH",
+            "isSeatOpen": false,
+            "hadir": false,
+            "attendanceByCheckpoint": {
+              "Bandara Soekarno-Hatta (CGK) — Terminal 3": false
+            },
+            "baggageTags": [
+              {
+                "tagId": "TMR-2607-14A",
+                "type": "Koper Bagasi 23kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara Soekarno-Hatta (CGK) — Terminal 3",
+                "isLost": false
+              },
+              {
+                "tagId": "TMR-2607-14B",
+                "type": "Koper Kabin 7kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara Soekarno-Hatta (CGK) — Terminal 3",
+                "isLost": false
+              }
+            ],
+            "docs": {
+              "pasporHal1": null,
+              "pasporHal2": null,
+              "ktp": null,
+              "kk": null,
+              "pasFoto": null
+            }
+          },
+          {
+            "id": "jm-15",
+            "no": 15,
+            "md": "BU MARIA",
+            "nama": "SEHAT DULCHOLIK",
+            "paket": "bronze",
+            "gender": "M",
+            "tempatLahir": "PURBALINGGA",
+            "tglLahir": "21/05/1975",
+            "paspor": "E1204995",
+            "issueOffice": "CILACAP",
+            "issueDate": "28/07/2023",
+            "expired": "28/07/2033",
+            "hubunganKeluarga": "JAMAAH",
+            "isSeatOpen": false,
+            "hadir": false,
+            "attendanceByCheckpoint": {
+              "Bandara Soekarno-Hatta (CGK) — Terminal 3": false
+            },
+            "baggageTags": [
+              {
+                "tagId": "TMR-2607-15A",
+                "type": "Koper Bagasi 23kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara Soekarno-Hatta (CGK) — Terminal 3",
+                "isLost": false
+              },
+              {
+                "tagId": "TMR-2607-15B",
+                "type": "Koper Kabin 7kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara Soekarno-Hatta (CGK) — Terminal 3",
+                "isLost": false
+              }
+            ],
+            "docs": {
+              "pasporHal1": null,
+              "pasporHal2": null,
+              "ktp": null,
+              "kk": null,
+              "pasFoto": null
+            }
+          },
+          {
+            "id": "jm-16",
+            "no": 16,
+            "md": "BU MARIA",
+            "nama": "MUHAMAD ZEN MASYHUDI AHMAD",
+            "paket": "bronze",
+            "gender": "M",
+            "tempatLahir": "KEBUMEN",
+            "tglLahir": "13/09/1960",
+            "paspor": "E1204996",
+            "issueOffice": "CILACAP",
+            "issueDate": "04/08/2023",
+            "expired": "04/08/2033",
+            "hubunganKeluarga": "JAMAAH",
+            "isSeatOpen": false,
+            "hadir": false,
+            "attendanceByCheckpoint": {
+              "Bandara Soekarno-Hatta (CGK) — Terminal 3": false
+            },
+            "baggageTags": [
+              {
+                "tagId": "TMR-2607-16A",
+                "type": "Koper Bagasi 23kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara Soekarno-Hatta (CGK) — Terminal 3",
+                "isLost": false
+              },
+              {
+                "tagId": "TMR-2607-16B",
+                "type": "Koper Kabin 7kg",
+                "phase": "BERANGKAT",
+                "checkpoint": "Bandara Soekarno-Hatta (CGK) — Terminal 3",
+                "isLost": false
+              }
+            ],
+            "docs": {
+              "pasporHal1": null,
+              "pasporHal2": null,
+              "ktp": null,
+              "kk": null,
+              "pasFoto": null
+            }
+          }
+        ],
+        "busGroups": [
+          {
+            "id": "bus-1",
+            "name": "BUS 01 — ROMBONGAN UTAMA (TL JULIANTO)",
+            "memberIds": [
+              "jm-1",
+              "jm-2",
+              "jm-3",
+              "jm-4",
+              "jm-5",
+              "jm-6",
+              "jm-7",
+              "jm-8",
+              "jm-9",
+              "jm-10",
+              "jm-11",
+              "jm-12",
+              "jm-13",
+              "jm-14",
+              "jm-15",
+              "jm-16"
+            ]
+          }
+        ],
+        "activeHotelId": "batch-310726-h-mek",
+        "hotelList": [
+          {
+            "id": "batch-310726-h-mek",
+            "region": "MEKAH",
+            "name": "MARSA AL JARIAH/setaraf",
+            "dateRange": "Tgl.09 14 Ags 2026 (5N)",
+            "includeMuthowif": true,
+            "rooms": [
+              {
+                "id": "rm-1",
+                "type": "Quint",
+                "roomNo": "",
+                "remark": "",
+                "occupantIds": [
+                  "jm-1",
+                  "jm-2",
+                  "jm-3",
+                  "jm-4",
+                  "jm-5"
+                ]
+              },
+              {
+                "id": "rm-2",
+                "type": "Quad",
+                "roomNo": "",
+                "remark": "",
+                "occupantIds": [
+                  "jm-6",
+                  "jm-7",
+                  "jm-8",
+                  "jm-9"
+                ]
+              },
+              {
+                "id": "rm-3",
+                "type": "Quad",
+                "roomNo": "",
+                "remark": "",
+                "occupantIds": [
+                  "jm-10",
+                  "jm-11",
+                  "jm-12",
+                  "jm-13"
+                ]
+              },
+              {
+                "id": "rm-4",
+                "type": "Quad",
+                "roomNo": "",
+                "remark": "",
+                "occupantIds": [
+                  "jm-14",
+                  "jm-15",
+                  "jm-16"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "batch-310726-h-mad",
+            "region": "MADINAH",
+            "name": "AL HARAM HOTEL MADINAH",
+            "dateRange": "Tgl.01 08 Ags 2026 (7N)",
+            "includeMuthowif": true,
+            "rooms": [
+              {
+                "id": "rm-mad-1",
+                "type": "Quad",
+                "roomNo": "401",
+                "remark": "",
+                "occupantIds": [
+                  "jm-1",
+                  "jm-2",
+                  "jm-3",
+                  "jm-4"
+                ]
+              },
+              {
+                "id": "rm-mad-2",
+                "type": "Quad",
+                "roomNo": "402",
+                "remark": "",
+                "occupantIds": [
+                  "jm-5",
+                  "jm-6",
+                  "jm-7",
+                  "jm-8"
+                ]
+              },
+              {
+                "id": "rm-mad-3",
+                "type": "Quad",
+                "roomNo": "403",
+                "remark": "",
+                "occupantIds": [
+                  "jm-9",
+                  "jm-10",
+                  "jm-11",
+                  "jm-12"
+                ]
+              },
+              {
+                "id": "rm-mad-4",
+                "type": "Quad",
+                "roomNo": "404",
+                "remark": "",
+                "occupantIds": [
+                  "jm-13",
+                  "jm-14",
+                  "jm-15",
+                  "jm-16"
+                ]
+              }
+            ]
+          }
+        ],
+        "scanLogs": [
+          {
+            "id": "sc-1",
+            "time": "08:45",
+            "tagId": "TMR-2607-01A",
+            "pilgrimName": "WARNIYAH MUHASARI",
+            "checkpoint": "Bandara Soekarno-Hatta (CGK) — Terminal 3",
+            "phase": "BERANGKAT"
+          }
+        ],
+        "archivedDocs": []
+      }
+    ]
+  }
+}

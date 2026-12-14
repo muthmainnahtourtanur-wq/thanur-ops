@@ -1,121 +1,23 @@
--- ============================================================================
--- STRUKTUR DATABASE PRODUKSI — PT TANUR MUTHMAINNAH TOUR (PostgreSQL / D1)
--- Generated: 2026-12-14T08:20:38.563Z
--- ============================================================================
-
-CREATE TABLE users (
-  id UUID PRIMARY KEY,
-  username VARCHAR(64) UNIQUE NOT NULL,
-  password_hash VARCHAR(255) NOT NULL,
-  full_name VARCHAR(140) NOT NULL,
-  role VARCHAR(32) NOT NULL DEFAULT 'PETUGAS_SCAN',
-  allowed_modules JSONB NOT NULL DEFAULT '[]',
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE TABLE departure_batches (
-  id UUID PRIMARY KEY,
-  code VARCHAR(64) UNIQUE NOT NULL,
-  title VARCHAR(200) NOT NULL,
-  departure_date VARCHAR(20) NOT NULL,
-  airline VARCHAR(120) NOT NULL,
-  return_airline VARCHAR(120) NOT NULL,
-  hotel_madinah VARCHAR(120),
-  hotel_makkah VARCHAR(120),
-  drive_folder_id VARCHAR(128),
-  lead_tour_leader_id UUID REFERENCES users(id) ON DELETE SET NULL,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE TABLE pilgrims (
-  id UUID PRIMARY KEY,
-  batch_id UUID NOT NULL REFERENCES departure_batches(id) ON DELETE CASCADE,
-  no_urut INT NOT NULL,
-  md VARCHAR(60),
-  nama VARCHAR(160) NOT NULL,
-  paket VARCHAR(30) DEFAULT 'bronze',
-  gender VARCHAR(4),
-  tempat_lahir VARCHAR(80),
-  tgl_lahir VARCHAR(16),
-  paspor_no VARCHAR(32),
-  issue_office VARCHAR(80),
-  issue_date VARCHAR(16),
-  expired VARCHAR(16),
-  hubungan_keluarga VARCHAR(40) DEFAULT 'JAMAAH',
-  is_seat_open BOOLEAN DEFAULT FALSE
-);
-
-CREATE TABLE bus_groups (
-  id UUID PRIMARY KEY,
-  batch_id UUID NOT NULL REFERENCES departure_batches(id) ON DELETE CASCADE,
-  bus_name VARCHAR(120) NOT NULL,
-  member_pilgrim_ids JSONB NOT NULL DEFAULT '[]'
-);
-
-CREATE TABLE hotel_rooms (
-  id UUID PRIMARY KEY,
-  batch_id UUID NOT NULL REFERENCES departure_batches(id) ON DELETE CASCADE,
-  region VARCHAR(32) NOT NULL,
-  hotel_name VARCHAR(140) NOT NULL,
-  date_range VARCHAR(64),
-  room_type VARCHAR(16) NOT NULL,
-  room_no VARCHAR(24),
-  occupant_ids JSONB NOT NULL DEFAULT '[]',
-  include_muthowif BOOLEAN DEFAULT TRUE,
-  remark TEXT
-);
-
-CREATE TABLE checkpoint_attendances (
-  id UUID PRIMARY KEY,
-  batch_id UUID NOT NULL REFERENCES departure_batches(id) ON DELETE CASCADE,
-  pilgrim_id UUID NOT NULL REFERENCES pilgrims(id) ON DELETE CASCADE,
-  checkpoint_name VARCHAR(140) NOT NULL,
-  is_present BOOLEAN DEFAULT FALSE,
-  checked_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE TABLE baggage_tags (
-  id UUID PRIMARY KEY,
-  pilgrim_id UUID NOT NULL REFERENCES pilgrims(id) ON DELETE CASCADE,
-  tag_code VARCHAR(64) UNIQUE NOT NULL,
-  item_type VARCHAR(100) NOT NULL,
-  phase VARCHAR(16) DEFAULT 'BERANGKAT',
-  last_checkpoint VARCHAR(140),
-  is_lost BOOLEAN DEFAULT FALSE
-);
-
-CREATE TABLE baggage_scan_events (
-  id UUID PRIMARY KEY,
-  baggage_tag_id UUID NOT NULL REFERENCES baggage_tags(id) ON DELETE CASCADE,
-  phase VARCHAR(16) NOT NULL,
-  checkpoint VARCHAR(140) NOT NULL,
-  scanned_by UUID REFERENCES users(id) ON DELETE SET NULL,
-  scanned_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE TABLE pilgrim_documents (
-  id UUID PRIMARY KEY,
-  pilgrim_id UUID NOT NULL REFERENCES pilgrims(id) ON DELETE CASCADE,
-  doc_slot VARCHAR(32) NOT NULL,
-  drive_subfolder VARCHAR(32) NOT NULL,
-  file_name VARCHAR(180) NOT NULL,
-  mime_type VARCHAR(64),
-  saved_to_drive BOOLEAN DEFAULT FALSE
-);
-
-CREATE TABLE master_references (
-  id UUID PRIMARY KEY,
-  category VARCHAR(32) NOT NULL,
-  region VARCHAR(32),
-  label VARCHAR(160) NOT NULL,
-  is_active BOOLEAN DEFAULT TRUE
-);
-
-CREATE TABLE audit_logs (
-  id UUID PRIMARY KEY,
-  actor_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
-  actor_label VARCHAR(120),
-  module VARCHAR(64) NOT NULL,
-  detail TEXT NOT NULL,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
+-- Additive migration: existing December 8 tables are left intact.
+CREATE TABLE IF NOT EXISTS ops_meta (id INTEGER PRIMARY KEY CHECK(id=1),revision INTEGER NOT NULL DEFAULT 0,updated_at TEXT);
+INSERT OR IGNORE INTO ops_meta(id) VALUES(1);
+CREATE TABLE IF NOT EXISTS ops_accounts(id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE COLLATE NOCASE, name TEXT NOT NULL,role TEXT NOT NULL,allowed_json TEXT NOT NULL CHECK(json_valid(allowed_json)),password_hash TEXT NOT NULL,active INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS ops_sessions(token_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES ops_accounts(id) ON DELETE CASCADE,expires_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS ops_sessions_expiry ON ops_sessions(expires_at);
+CREATE TABLE IF NOT EXISTS ops_auth_attempts(attempt_key TEXT PRIMARY KEY,failures INTEGER NOT NULL DEFAULT 0,window_start INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS ops_revisions(revision INTEGER PRIMARY KEY,mutation_id TEXT UNIQUE NOT NULL,actor_id TEXT NOT NULL REFERENCES ops_accounts(id),saved_at TEXT NOT NULL,checksum TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS ops_chunks(revision INTEGER NOT NULL REFERENCES ops_revisions(revision) ON DELETE CASCADE,position INTEGER NOT NULL,data TEXT NOT NULL,PRIMARY KEY(revision,position));
+CREATE TABLE IF NOT EXISTS ops_events(id TEXT PRIMARY KEY,actor_id TEXT REFERENCES ops_accounts(id),actor_label TEXT NOT NULL,module TEXT NOT NULL,detail TEXT NOT NULL,created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS ops_batches(id TEXT PRIMARY KEY,position INTEGER NOT NULL,data_json TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS ops_pilgrims(batch_id TEXT NOT NULL,id TEXT NOT NULL,position INTEGER NOT NULL,data_json TEXT NOT NULL,name TEXT GENERATED ALWAYS AS(json_extract(data_json,'$.nama')) VIRTUAL,passport TEXT GENERATED ALWAYS AS(json_extract(data_json,'$.paspor')) VIRTUAL,PRIMARY KEY(batch_id,id) ,FOREIGN KEY(batch_id) REFERENCES ops_batches(id) ON DELETE CASCADE);
+CREATE TABLE IF NOT EXISTS ops_bus_groups(batch_id TEXT NOT NULL,id TEXT NOT NULL,position INTEGER NOT NULL,data_json TEXT NOT NULL,PRIMARY KEY(batch_id,id) ,FOREIGN KEY(batch_id) REFERENCES ops_batches(id) ON DELETE CASCADE);
+CREATE TABLE IF NOT EXISTS ops_bus_members(batch_id TEXT NOT NULL,bus_id TEXT NOT NULL,pilgrim_id TEXT NOT NULL,position INTEGER NOT NULL,PRIMARY KEY(batch_id,bus_id,pilgrim_id),UNIQUE(batch_id,pilgrim_id) ,FOREIGN KEY(batch_id,bus_id) REFERENCES ops_bus_groups(batch_id,id) ON DELETE CASCADE,FOREIGN KEY(batch_id,pilgrim_id) REFERENCES ops_pilgrims(batch_id,id) ON DELETE CASCADE);
+CREATE TABLE IF NOT EXISTS ops_hotels(batch_id TEXT NOT NULL,id TEXT NOT NULL,position INTEGER NOT NULL,data_json TEXT NOT NULL,PRIMARY KEY(batch_id,id) ,FOREIGN KEY(batch_id) REFERENCES ops_batches(id) ON DELETE CASCADE);
+CREATE TABLE IF NOT EXISTS ops_rooms(batch_id TEXT NOT NULL,hotel_id TEXT NOT NULL,id TEXT NOT NULL,position INTEGER NOT NULL,data_json TEXT NOT NULL,PRIMARY KEY(batch_id,hotel_id,id) ,FOREIGN KEY(batch_id,hotel_id) REFERENCES ops_hotels(batch_id,id) ON DELETE CASCADE);
+CREATE TABLE IF NOT EXISTS ops_room_members(batch_id TEXT NOT NULL,hotel_id TEXT NOT NULL,room_id TEXT NOT NULL,pilgrim_id TEXT NOT NULL,position INTEGER NOT NULL,PRIMARY KEY(batch_id,hotel_id,room_id,pilgrim_id),UNIQUE(batch_id,hotel_id,pilgrim_id) ,FOREIGN KEY(batch_id,hotel_id,room_id) REFERENCES ops_rooms(batch_id,hotel_id,id) ON DELETE CASCADE,FOREIGN KEY(batch_id,pilgrim_id) REFERENCES ops_pilgrims(batch_id,id) ON DELETE CASCADE);
+CREATE TABLE IF NOT EXISTS ops_attendance(batch_id TEXT NOT NULL,pilgrim_id TEXT NOT NULL,checkpoint TEXT NOT NULL,present INTEGER NOT NULL,checked_at TEXT,PRIMARY KEY(batch_id,pilgrim_id,checkpoint) ,FOREIGN KEY(batch_id,pilgrim_id) REFERENCES ops_pilgrims(batch_id,id) ON DELETE CASCADE);
+CREATE TABLE IF NOT EXISTS ops_baggage(batch_id TEXT NOT NULL,pilgrim_id TEXT NOT NULL,id TEXT NOT NULL,position INTEGER NOT NULL,data_json TEXT NOT NULL,PRIMARY KEY(batch_id,pilgrim_id,id) ,FOREIGN KEY(batch_id,pilgrim_id) REFERENCES ops_pilgrims(batch_id,id) ON DELETE CASCADE);
+CREATE TABLE IF NOT EXISTS ops_documents(batch_id TEXT NOT NULL,pilgrim_id TEXT NOT NULL,slot TEXT NOT NULL,name TEXT,mime TEXT,bytes INTEGER NOT NULL,PRIMARY KEY(batch_id,pilgrim_id,slot) ,FOREIGN KEY(batch_id,pilgrim_id) REFERENCES ops_pilgrims(batch_id,id) ON DELETE CASCADE);
+CREATE TABLE IF NOT EXISTS ops_scan_events(batch_id TEXT NOT NULL,position INTEGER NOT NULL,data_json TEXT NOT NULL,PRIMARY KEY(batch_id,position) ,FOREIGN KEY(batch_id) REFERENCES ops_batches(id) ON DELETE CASCADE);
+CREATE TABLE IF NOT EXISTS ops_master_refs(category TEXT NOT NULL,position INTEGER NOT NULL,data_json TEXT NOT NULL,PRIMARY KEY(category,position));
+CREATE INDEX IF NOT EXISTS ops_pilgrim_passport ON ops_pilgrims(passport);

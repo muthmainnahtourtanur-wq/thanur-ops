@@ -1,0 +1,5 @@
+node_modules/
+.wrangler/
+backups/
+admin-access*.txt
+*.private.json
